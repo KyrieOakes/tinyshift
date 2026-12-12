@@ -7,12 +7,17 @@ import XCTest
 final class StreetLifeTests: XCTestCase {
   func testMinuteOpensOnFriendsAndKeepsTheCounterFreeForTheOnlySale() {
     for market in Market.allCases {
+      var before = 0
+      var busy = 0
+      var serving = 0
+      var withPassers = 0
       for seed: UInt64 in 0..<32 {
         let plan = MarketPlan(minutes: 1, seed: seed)
         let buyer = Visit(plan: plan, index: 0, market: market)
         let street = StreetLife(plan: plan, market: market)
         let party = street.active(at: 0).filter { $0.lane == .near }
-        XCTAssertEqual(party.count, 2)
+        XCTAssertEqual(party.count, 3)
+        XCTAssertEqual(Set(party.map(\.neighbor)).count, party.count)
         XCTAssertNotEqual(party[0].neighbor, party[1].neighbor)
         XCTAssertEqual(party[0].rightward, party[1].rightward)
         XCTAssertEqual(party[0].walk.duration, party[1].walk.duration, accuracy: 0.00001)
@@ -24,7 +29,7 @@ final class StreetLifeTests: XCTestCase {
         for time in stride(from: 0.0, to: 60, by: 0.25) {
           let active = street.active(at: time)
           let near = active.filter { $0.lane == .near }
-          XCTAssertLessThanOrEqual(active.count, 3)
+          XCTAssertLessThanOrEqual(active.count, 6)
           XCTAssertEqual(active.count, Set(active.map(\.neighbor)).count)
           seen.formUnion(active.map(\.neighbor))
           if time >= buyer.entry { XCTAssertTrue(near.isEmpty) }
@@ -32,19 +37,24 @@ final class StreetLifeTests: XCTestCase {
             XCTAssertTrue(time < buyer.entry)
             sawReply = true
           }
-          if time < buyer.entry {
-            XCTAssertNil(buyer.leg(at: time))
-            let passing = active.contains { person in
-              let x = person.walk.sample(time - person.start).mark.point.x
-              switch (market, person.lane) {
-              case (.spring, .near): return (815...1585).contains(x)
-              case (.spring, .far): return (820...1115).contains(x)
-              case (.evening, .near): return (890...1585).contains(x)
-              case (.evening, .far): return (1060...1585).contains(x)
-              }
+          let passing = active.filter { person in
+            let x = person.walk.sample(time - person.start).mark.point.x
+            switch (market, person.lane) {
+            case (.spring, .near): return (815...1585).contains(x)
+            case (.spring, .far): return (820...1115).contains(x)
+            case (.evening, .near): return (890...1585).contains(x)
+            case (.evening, .far): return (1060...1585).contains(x)
             }
-            if passing { lastSeen = time }
+          }
+          if time < buyer.entry {
+            before += 1
+            if passing.count >= 2 { busy += 1 }
+            XCTAssertNil(buyer.leg(at: time))
+            if !passing.isEmpty { lastSeen = time }
             worstGap = max(worstGap, time - lastSeen)
+          } else {
+            serving += 1
+            if !passing.isEmpty { withPassers += 1 }
           }
         }
         XCTAssertEqual(seen.count, Neighbor.allCases.count)
@@ -54,6 +64,8 @@ final class StreetLifeTests: XCTestCase {
         XCTAssertEqual(plan.snapshot(at: 60).inventory.sold, 1)
         XCTAssertTrue(street.active(at: 62).isEmpty)
       }
+      XCTAssertGreaterThan(Double(busy) / Double(before), 0.80)
+      XCTAssertGreaterThan(Double(withPassers) / Double(serving), 0.75)
     }
   }
 
@@ -64,18 +76,23 @@ final class StreetLifeTests: XCTestCase {
         let street = StreetLife(plan: plan, market: market)
         let saved = try JSONDecoder().decode(MarketPlan.self, from: JSONEncoder().encode(plan))
         let restored = StreetLife(plan: saved, market: market)
+        var laterStart = [Neighbor: Double]()
         for time in stride(from: plan.duration, through: 0.0, by: -2.125) {
           let first = street.active(at: time)
           let second = restored.active(at: time)
           XCTAssertEqual(first.map(\.neighbor), second.map(\.neighbor))
           XCTAssertEqual(first.count, Set(first.map(\.neighbor)).count)
-          XCTAssertLessThanOrEqual(first.count, 3)
+          XCTAssertLessThanOrEqual(first.count, 6)
           for (a, b) in zip(first, second) {
             XCTAssertEqual(a.start, b.start)
             XCTAssertEqual(a.end, b.end)
             XCTAssertEqual(
               a.walk.sample(time - a.start).mark.point, b.walk.sample(time - b.start).mark.point)
             let person = a.neighbor
+            if let next = laterStart[person], next != a.start {
+              XCTAssertGreaterThanOrEqual(next - a.end, 2.99999)
+            }
+            laterStart[person] = a.start
             let sameTrip: (Crossing) -> Bool = { $0.neighbor == person && $0.start == a.start }
             XCTAssertTrue(street.active(at: max(0, a.start)).contains(where: sameTrip))
             XCTAssertTrue(street.active(at: a.end - 0.001).contains(where: sameTrip))

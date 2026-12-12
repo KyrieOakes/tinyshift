@@ -116,63 +116,85 @@ struct StreetLife {
         let edge =
           i == groups
           ? limit : first + Double(i) * spacing + (random.unit() - 0.5) * 1.48
-        let gap = 0.16 + 0.87 * random.unit()
-        outings.append((lane, cursor, edge - cursor - gap))
+        // While the last walker vanishes behind the corner or the trees, the
+        // next can already be approaching from outside the visible pavement.
+        let overlap = lane == .near ? 1.85 : market == .spring ? 5.4 : 7.2
+        let tail = i == groups ? -0.25 : overlap * (0.89 + random.unit() * 0.18)
+        outings.append((lane, cursor, edge - cursor + tail))
         cursor = edge
       }
     }
     let refill = start + MarketPlan.farewell
-    var opening = start == 0 ? -4.65 : refill
+    var opening = start == 0 ? -5.45 : refill
     for i in plan.orders.indices {
       let visit = Visit(plan: plan, index: i, market: market)
-      fill(.near, from: opening, through: visit.entry, every: 11)
+      fill(.near, from: opening, through: visit.entry, every: 13.5)
       opening = visit.order.delivery
     }
     fill(
-      .far, from: start == 0 ? -1.45 : refill, through: plan.duration + 1.2,
-      every: market == .spring ? 12 : 19)
+      .far, from: start == 0 ? -7.5 : refill, through: plan.duration + 1.2,
+      every: market == .spring ? 16 : 23)
 
     var lineup = Neighbor.allCases.shuffled(using: &random)
-    var available = Dictionary(uniqueKeysWithValues: Neighbor.allCases.map { ($0, -100.0) })
+    var lastExit = Dictionary(uniqueKeysWithValues: Neighbor.allCases.map { ($0, -100.0) })
     var direction = random.unit() < 0.5
     var nearCount = 0
-    func choose(at t: Double) -> Neighbor {
+    func choose(at t: Double) -> Neighbor? {
+      // Reserve a place only at departure. Never remove someone already on screen.
+      guard lastExit.values.filter({ $0 > t }).count < 6 else { return nil }
       if lineup.isEmpty { lineup = Neighbor.allCases.shuffled(using: &random) }
-      // A friend that just passed the cart cannot simultaneously appear on the bridge.
-      if let index = lineup.firstIndex(where: { available[$0]! <= t }) {
+      if let index = lineup.firstIndex(where: { lastExit[$0]! + 3 <= t }) {
         return lineup.remove(at: index)
       }
-      return Neighbor.allCases.min { available[$0]! < available[$1]! }!
+      return Neighbor.allCases.filter { lastExit[$0]! + 3 <= t }
+        .min { lastExit[$0]! < lastExit[$1]! }
     }
     func remember(_ person: Crossing) {
-      available[person.neighbor] = person.end + 3
+      lastExit[person.neighbor] = person.end
       let first = max(0, Int((person.start - start) / Self.bucket))
       let last = min(buckets.count - 1, Int((person.end - start) / Self.bucket))
       for bucket in first...last { buckets[bucket].append(person) }
     }
 
+    var departures = [
+      (lane: Crossing.Lane, time: Double, duration: Double, right: Bool, drift: Double, wave: Bool)
+    ]()
     for outing in outings.sorted(by: { $0.start < $1.start }) {
       let close = outing.lane == .near
       let forward = close ? direction : random.unit() < 0.5
-      let pair = close && (nearCount == 0 || random.unit() < 0.44)
-      let delay = pair ? outing.span * (0.12 + random.unit() * 0.019) : 0
-      let duration = outing.span - delay
+      // Groups share a walking pace, not a pose. Stagger starts and depth to leave
+      // breathing room around each face. The last walker still clears the lane.
+      let draw = random.unit()
+      let count =
+        close
+        ? (nearCount == 0 || draw < 0.62 ? 3 : draw < 0.96 ? 2 : 1)
+        : (draw < 0.82 ? 3 : 2)
+      var delays = [0.0]
+      for _ in 1..<count {
+        let spacing = (close ? 0.105 : 0.148) + random.unit() * (close ? 0.027 : 0.048)
+        delays.append(delays.last! + outing.span * spacing)
+      }
+      let duration = outing.span - delays.last!
       let drift = (random.unit() - 0.5) * (close ? 18 : 7)
       let hello = close && !forward && (nearCount < 2 || random.unit() < 0.63)
-      remember(
-        Crossing(
-          choose(at: outing.start), market: market, lane: outing.lane, rightward: forward,
-          start: outing.start, duration: duration, drift: drift, waves: hello))
-      if pair {
-        remember(
-          Crossing(
-            choose(at: outing.start), market: market, lane: outing.lane, rightward: forward,
-            start: outing.start + delay, duration: duration, drift: drift - 13, waves: forward))
+      for (index, delay) in delays.enumerated() {
+        let depth = index == 0 ? 0 : (index == 1 ? -1.0 : 0.6)
+        let offset = depth * (close ? 11 + 6 * random.unit() : 3 + 3 * random.unit())
+        let wave = index == 0 ? hello : close && forward && index == count - 1
+        departures.append(
+          (outing.lane, outing.start + delay, duration, forward, drift + offset, wave))
       }
       if close {
         if random.unit() < 0.80 || nearCount == 0 { direction.toggle() }
         nearCount += 1
       }
+    }
+    for trip in departures.sorted(by: { $0.time < $1.time }) {
+      guard let friend = choose(at: trip.time) else { continue }
+      remember(
+        Crossing(
+          friend, market: market, lane: trip.lane, rightward: trip.right,
+          start: trip.time, duration: trip.duration, drift: trip.drift, waves: trip.wave))
     }
     slots = buckets
   }
