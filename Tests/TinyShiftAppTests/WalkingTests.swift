@@ -1,10 +1,70 @@
 import Foundation
+import SpriteKit
 import TinyShiftCore
 import XCTest
 
 @testable import BakeryScene
 
 final class WalkingTests: XCTestCase {
+  @MainActor func testCounterKeepsOneTorsoAndBothFeetPlantedUntilHandoff() async throws {
+    for market in Market.allCases {
+      for guest in Guest.allCases {
+        let clip = TrialClip(market: market, section: .minute, guest: guest)
+        let scene = MarketScene(market: market, plan: clip.plan, trial: clip)
+        let first = guest.rawValue * 3
+        let body = scene.art.get("Glance", first + 1)
+        let foot = scene.art.get("Footsteps", first)
+        let sleeve = scene.art.get("Puppets", first + 1)
+        let visit = clip.visit
+        let feet = visit.approach.sample(visit.approach.duration).feet
+        var size: CGSize?
+        for rate in [PlaybackRate.normal, .economy] {
+          scene.playback = rate
+          for calm in [false, true] {
+            scene.reducedMotion = calm
+            var times = Array(
+              stride(from: visit.atCounter, to: clip.delivery + 0.25, by: rate.interval))
+            if calm { times.reverse() }
+            var turns = Set<Int>()
+            for t in times {
+              scene.present(elapsed: t)
+              let sprites = scene.children.compactMap { $0 as? SKSpriteNode }.filter {
+                !$0.isHidden
+              }
+              let tag = "\(market) \(guest), \(rate) at \(t)"
+              let torso = try XCTUnwrap(sprites.first { $0.texture === body.texture }, tag)
+              if let size { XCTAssertEqual(torso.size, size, tag) } else { size = torso.size }
+              let shoes = sprites.filter { $0.texture === foot.texture }.sorted {
+                $0.position.x < $1.position.x
+              }
+              XCTAssertEqual(shoes.count, 2, tag)
+              for (shoe, sole) in zip(shoes, feet) {
+                XCTAssertEqual(shoe.position.x, sole.ground.x, accuracy: 0.001, tag)
+                XCTAssertEqual(
+                  scene.size.height - shoe.position.y, sole.ground.y, accuracy: 0.001, tag)
+              }
+              let arms = sprites.filter { $0.texture === sleeve.texture }
+              XCTAssertEqual(arms.count, 2, tag)
+              let front = try XCTUnwrap(arms.first { $0.zPosition > torso.zPosition }, tag)
+              turns.insert(Int(front.zRotation * 10))
+              if t >= clip.delivery {
+                let paper = scene.art.get("Goods", 5)
+                let bag = try XCTUnwrap(sprites.first { $0.texture === paper.texture }, tag)
+                let palm = try XCTUnwrap(sleeve.tip)
+                for arm in arms {
+                  let point = arm.convert(CGPoint(x: palm.x, y: -palm.y), to: bag)
+                  XCTAssertLessThan(abs(point.x), paper.size.width * 0.5, tag)
+                  XCTAssertLessThan(abs(point.y), paper.size.height * 0.12, tag)
+                }
+              }
+            }
+            XCTAssertGreaterThan(turns.count, 3, "The shopper must still reach for the bag")
+          }
+        }
+      }
+    }
+  }
+
   func testEachVisitStaysVisibleEvenWhenTheNextOrderBegins() {
     for minutes in [1, 2, 3, 5, 20, 40, 45, 120] {
       for seed in 0..<12 {
@@ -140,13 +200,13 @@ extension WalkingTests {
     for market in Market.allCases {
       for guest in Guest.allCases {
         let visit = TrialClip(market: market, section: .last, guest: guest).visit
-        for rate in [4.0, 12.0] {
+        for rate in PlaybackRate.allCases {
           for calm in [true, false] {
             var sawGreeting = false
             var lookedUpAtShop = false
             var lookedAtBag = false
             var lookedAhead = false
-            for time in stride(from: visit.entry, to: visit.gone, by: 1 / rate) {
+            for time in stride(from: visit.entry, to: visit.gone, by: rate.interval) {
               let leg = try XCTUnwrap(visit.leg(at: time))
               let gaze = visit.gaze(during: leg, at: time, calm: calm)
               if time < visit.atCounter || time >= visit.depart {

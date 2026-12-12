@@ -62,7 +62,7 @@ import TinyShiftCore
     if let plan {
       let frame = plan.snapshot(at: elapsed)
       serving(plan, frame)
-      visitors(plan, frame)
+      visitors()
     } else {
       resting()
       if !dusk && !reducedMotion { fountain() }

@@ -87,6 +87,37 @@ struct Cell {
 
   private var assets: [String: [Cell]] = [:]
   private(set) var arms: [Int: Cell] = [:]
+  private var eyelids: [Int: Cell] = [:]
+
+  func closedEye(_ guest: Guest) -> Cell? {
+    let index = guest.rawValue * 3 + 1
+    if assets["StreetGaze"] == nil { _ = get("StreetGaze") }
+    return eyelids[index]
+  }
+
+  /// Reuse the decoded walking sheet. Each 38 px patch covers only an eye,
+  /// with a feathered edge to keep the surrounding fur and head still.
+  private static func closedEye(_ image: CGImage, frame: [Int]) -> Cell? {
+    guard frame.count == 8 else { return nil }
+    let bounds = CGRect(x: frame[6] - 19, y: frame[7] - 19, width: 38, height: 38)
+    let rgb = CGColorSpace(name: CGColorSpace.sRGB)!
+    guard let patch = image.cropping(to: bounds),
+      let ctx = CGContext(
+        data: nil, width: 38, height: 38, bitsPerComponent: 8, bytesPerRow: 0,
+        space: rgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+      let alpha = CGGradient(
+        colorsSpace: rgb, colors: [NSColor.white.cgColor, NSColor.clear.cgColor] as CFArray,
+        locations: nil)
+    else { return nil }
+    ctx.draw(patch, in: CGRect(x: 0, y: 0, width: 38, height: 38))
+    let middle = Point(x: 19, y: 19)
+    ctx.setBlendMode(.destinationIn)
+    ctx.drawRadialGradient(
+      alpha, startCenter: middle, startRadius: 12, endCenter: middle, endRadius: 19,
+      options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    guard let eye = ctx.makeImage() else { return nil }
+    return Cell(texture: SKTexture(cgImage: eye))
+  }
 
   func get(_ name: String, _ index: Int = 0, distant: Bool = false) -> Cell {
     let key = distant ? name + "-distance" : name
@@ -120,6 +151,11 @@ struct Cell {
     }
     if name == "FoxCarry", let anchors = Self.frames[name] {
       arms = Self.frontArms(cg, anchors: anchors)
+    }
+    if name == "StreetGaze", let frames = Self.frames[name] {
+      for i in stride(from: 1, to: frames.count, by: 3) {
+        eyelids[i] = Self.closedEye(cg, frame: frames[i])
+      }
     }
     let whole = SKTexture(cgImage: working)
     whole.filteringMode = .linear

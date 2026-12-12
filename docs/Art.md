@@ -191,7 +191,7 @@ Row 1 brown teddy in denim overalls with cream sleeves, row 2 white duck sailor 
 
 ## Puppets.png
 
-参考图为 WalkTops。步行的前后摆臂绕肩部锚点转动，步幅由行人走过的距离决定。
+参考图为 WalkTops。步行的前后摆臂绕肩部锚点转动，步幅由行人走过的距离决定。中列的第二个锚点标记掌心，供递硬币和接袋使用。
 
 ```text
 Use case: edit production assets for a tiny toy bakery for an animator. Please make a transparent sprite sheet of SEPARATED puppet parts to animate the swinging arms of the four uploaded miniature toy animals. Keep the same portrait 3 column by 4 row layout but replace content of each cell as follows. Maintain the exact plush fabric lighting, sizes, identity, stitching detail, warm color and costumes of the reference. Treat this as a clean toy assembly diagram without words.
@@ -215,7 +215,7 @@ Match the reference character faces as closely as possible. Characters similar s
 
 ## StreetGaze.png
 
-参考图为 Puppets 与 WalkTops。
+参考图为 Puppets 与 WalkTops。前两列附加眼睛锚点。载入时只取第二列眼睛周围的 38 × 38 像素，柔化边缘后用于眨眼。
 
 ```text
 Use case: a professional sprite sheet revision. Repaint the uploaded handmade plush animal character parts for a natural walking posture. The IMPORTANT CHANGE is HEAD ANGLE: every little animal in the input was looking too high up. Lower the head and rotate the snout DOWN to a normal relaxed horizontal level facing to the LEFT of the frame, a tiny bit toward the viewer. Every nose tip, beak tip and chin must appear clearly BELOW its eye. Ears on top of head. Eyes looking at a path straight ahead, not at the ceiling. Heads should be tilted slightly FORWARD. Mouth gently CLOSED and content. No upward gaze at all.
@@ -250,7 +250,7 @@ Action frames from left to right. TOP ROW: (1) head and shoulders lean forward a
 
 ## Glance.png
 
-参考图为 StreetGaze。每行从左到右依次为平视、到柜台后稍稍抬头、拿着纸袋平视。
+参考图为 StreetGaze。每行从左到右依次为平视、到柜台后稍稍抬头、拿着纸袋平视。前两列的附加锚点标记眼睛中心。柜台动作共用第二列的头和身体，手臂使用 Puppets 的中列。
 
 ```text
 Use case: intermediate poses for real animated 2D sprites in TinyShift. Edit this exact transparent atlas to add a small, deliberate change of gaze. Keep the identical 3 column x 4 row alignment, silhouettes, sizes and spacing and leave each character's TORSO UNCHANGED. Same detailed warm plush toy fur, soft shadows, embroidery, fabric and clothes as the reference. Portrait 3:4 transparent PNG. The same four tiny handmade animal plushies: brown teddy bear in denim overalls, white duckling in sailor outfit with anchor embroidered on cap, raccoon in moss sweater with striped tail, hedgehog in yellow raincoat. Exactly twelve individual cutouts. The two left columns are ARMLESS like the input, showing the head plus torso only. Each sprite ends at the bottom hem of the costume like the input. The third column holds exactly the same small folded wheat-marked kraft paper sack in its paws. All face SCREEN LEFT. Keep their bodies, shoulder sockets and feet-free waistline identical in all three columns.

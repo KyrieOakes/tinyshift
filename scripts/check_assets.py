@@ -37,6 +37,12 @@ def main() -> None:
     assert list(map(len, aprons)) == [8, 6, 8, 8, 8, 8, 6, 6, 8]
     assert all(aprons[i][7] > aprons[i][5] for i in (3, 4)), "inverted sleeve"
     assert aprons[8][6] - aprons[8][4] == 305, "wrong tong span"
+    for arm in recipes["Puppets"][1::3]:
+        assert len(arm) == 8 and arm[7] > arm[5], "customer paw must be below shoulder"
+    for name in ("Glance", "StreetGaze"):
+        assert list(map(len, recipes[name])) == [8, 8, 6] * 4, (name, "eye anchors")
+        for x, y, right, bottom, _, _, eye_x, eye_y in recipes[name][1::3]:
+            assert x + 19 <= eye_x <= right - 19 and y + 19 <= eye_y <= bottom - 19
     for name in ("Strollers", "Neighbors"):
         frames = recipes[name]
         # Four walkers per sheet. Each needs a hip, shoulder, sleeve pivot and sole.

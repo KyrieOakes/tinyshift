@@ -4,7 +4,7 @@ import TinyShiftCore
 extension MarketScene {
   /// Paint the person farther up the path first. A customer's presence is entirely
   /// determined by their own route, never by the current transaction state.
-  func visitors(_ plan: MarketPlan, _ frame: ShopFrame) {
+  func visitors() {
     let t = time
     var atFlowers = false
     for visit in visits.reversed() {
@@ -25,16 +25,17 @@ extension MarketScene {
         walk(guest, still, gaze: gaze)
       case .steppingUp:
         walk(guest, visit.approach.sample(t - visit.stepUp, calm: reducedMotion), gaze: gaze)
-      case .counter:
-        if gaze == .greeting {
-          walk(guest, visit.approach.sample(visit.approach.duration), gaze: gaze)
-        } else {
-          checkout(visit, frame)
-        }
-      case .carrying:
+      case .carrying where gaze != .seller:
         walk(
           guest, visit.exit.sample(t - visit.depart, calm: reducedMotion), carrying: true,
           gaze: gaze)
+      case .counter, .carrying:
+        let pose = CounterGesture(visit, at: t, calm: reducedMotion)
+        let planted = visit.approach.sample(visit.approach.duration)
+        let still = Walk.Sample(
+          mark: planted.mark, feet: planted.feet, rise: pose.rise * planted.mark.scale,
+          lean: pose.lean, swing: 0)
+        walk(guest, still, gaze: gaze, gesture: pose)
       }
     }
     // A small holdout cut from the original plate puts the path behind the fountain and planters.
@@ -44,100 +45,58 @@ extension MarketScene {
     if !dusk && !reducedMotion { fountain() }
   }
 
-  private func checkout(_ visit: Visit, _ frame: ShopFrame) {
-    let t = time
-    let order = visit.order
-    let guest = order.guest
-    let current = visit.approach.to
-    let p = current.point
-    let size = current.scale
-    let since = t - order.start
-    let left = order.delivery - t
-    let offeringCoin = frame.service == .payment && t < order.paid - 0.32
-    let pose: CustomerPose
-    if offeringCoin {
-      pose = .paying
-    } else if frame.service == .offering || (since > 0.55 && since < 1.8)
-      || (since > 2.7 && since < 3.4 && guest != .bear)
-      || (t > order.paid - 0.32 && t < order.paid + 0.14)
-    {
-      pose = .receiving
-    } else {
-      pose = .waiting
-    }
-    stand(guest, current, pose: pose)
-    let pos = bunnyBase
-    if t >= order.paid - 0.32 && t < order.paid {
-      let num = guest.rawValue * 3 + 1
-      let coin = art.get("Shopping", num).tip ?? Point(x: -110, y: -232)
-      let from = p.offset(coin.x * size, coin.y * size)
-      let to =
-        playback == .normal ? layout.coinSpot : pos.offset(138 * bunnyScale, -225 * bunnyScale)
-      let f = ease((t - order.paid + 0.32) / 0.32)
-      let spot = from.toward(to, fraction: f).offset(0, -sin(.pi * f) * 13)
-      stamp(art.get("Goods", 6), spot, width: 34, angle: f * 0.21, warm: true)
-    }
-    if left < 0.33 || (playback == .normal && left == 0.33) {
-      // A closed bag passes through the customer's outstretched paws before
-      // meeting the bag in the first carrying pose. No duplicate bag is drawn.
-      let start = layout.offerSpot
-      let hand = p.offset(-107 * size, -209 * size)
-      let chest = p.offset(-90 * size, -128 * size)
-      let f = ease((0.33 - left) / 0.33)
-      let a = start.toward(hand, fraction: f)
-      let b = hand.toward(chest, fraction: f)
-      let bag = a.toward(b, fraction: f)
-      stamp(art.get("Goods", 5), bag, width: 84 + (91 * size - 84) * f, angle: 0.09 * f, warm: true)
-    }
-  }
-
-  private enum CustomerPose { case waiting, paying, receiving }
-
-  private func stand(_ guest: Guest, _ mark: Walk.Mark, pose: CustomerPose) {
-    let first = 3 * guest.rawValue
-    let cycle = (time + Double(first) * 1.75).truncatingRemainder(dividingBy: 5.15)
-    let sniff = pose == .waiting && !reducedMotion && cycle < 0.39
-    if sniff || pose == .receiving {
-      let sway = reducedMotion ? 0 : sin(time * 2.3 + Double(first))
-      let left = Walk.Foot(ground: mark.point.offset(-29 * mark.scale, -6 * mark.scale))
-      let right = Walk.Foot(ground: mark.point.offset(29 * mark.scale, 0))
-      let still = Walk.Sample(
-        mark: mark, feet: [left, right], rise: 1.6 * sway, lean: 0.012 * sway, swing: 0)
-      walk(guest, still, gesture: sniff ? 1 : 2)
-      return
-    }
-    let body: Cell
-    let factor = mark.scale
-    let p = mark.point
+  /// Service gestures rotate the same sleeves that swing on approach. The
+  /// counter never changes the perspective, the waist pivot or either sole.
+  private struct CounterGesture {
+    let near: Double
+    let far: Double
     let lean: Double
-    switch pose {
-    case .waiting, .receiving:
-      body = art.get("Shopping", first)
-      lean = reducedMotion ? 0 : sin(time * 1.35 + Double(first)) * 0.012
-    case .paying:
-      body = art.get("Shopping", first + 1)
-      lean = 0
+    let rise: Double
+    let coin: Double?
+    let bag: Double?
+    let receive: Double
+    let hold: Double
+
+    init(_ visit: Visit, at time: Double, calm: Bool) {
+      let order = visit.order
+      let since = time - order.start
+      let left = order.delivery - time
+      let beforePayment = order.paid - time
+      let settle = ease((time - visit.atCounter) / 0.40) * ease((left + 0.25) / 0.48)
+      let reply = ease((since - 0.19) / 0.54) * ease((1.94 - since) / 0.68)
+      let point = ease((since - 2.31) / 0.58) * ease((3.76 - since) / 0.55)
+      let pay = ease((1.06 - beforePayment) / 0.63) * ease((beforePayment + 0.28) / 0.51)
+      receive = ease((1.06 - left) / 0.65)
+      hold = ease((0.09 - left) / 0.30)
+      let phase = Double(order.guest.rawValue) * 1.3
+      let breath = calm ? 0 : sin(2.08 * time + phase) * settle
+      let nod = calm ? 0 : reply * sin(6 * since) * settle
+      lean = 0.056 * settle + 0.007 * breath + 0.018 * nod
+      rise = 1.6 * breath + 1.3 * nod
+      let attention = calm ? 0 : 0.64 * reply + 0.37 * point + 0.035 * breath
+      near = -0.07 + attention
+      far = 0.15 + (calm ? 0 : 0.76 * reply + 1.23 * point) + pay * 1.96
+      coin =
+        beforePayment > 0 && beforePayment <= 0.85
+        ? ease((0.32 - beforePayment) / 0.32) : nil
+      bag = left <= 0.33 ? ease((0.33 - left) / 0.28) : nil
     }
-    shadow(p.offset(0, -1), 250 * factor, 46 * factor, 0.73)
-    shadow(p.offset(10 * factor, -3), 175 * factor, 28 * factor, 0.58)
-    stamp(body, p, scale: factor, angle: lean, warm: true)
   }
 
   private func walk(
     _ guest: Guest, _ step: Walk.Sample, carrying: Bool = false, gaze: Visit.Gaze = .forward,
-    gesture: Int? = nil
+    gesture: CounterGesture? = nil
   ) {
     let first = guest.rawValue * 3
     let base = step.mark
     let size = base.scale
     let hem: Double
-    let bodyScale: Double
     let footScale: Double
     switch guest {
-    case .bear: (hem, bodyScale, footScale) = (48, 0.97, 0.37)
-    case .duck: (hem, bodyScale, footScale) = (39, 0.93, 0.345)
-    case .raccoon: (hem, bodyScale, footScale) = (55, 0.95, 0.395)
-    case .hedgehog: (hem, bodyScale, footScale) = (58, 0.945, 0.383)
+    case .bear: (hem, footScale) = (48, 0.37)
+    case .duck: (hem, footScale) = (39, 0.345)
+    case .raccoon: (hem, footScale) = (55, 0.395)
+    case .hedgehog: (hem, footScale) = (58, 0.383)
     }
     shadow(base.point, 238 * size, 41 * size, 0.59)
     for foot in step.feet {
@@ -150,18 +109,14 @@ extension MarketScene {
         scale: size * footScale, warm: true)
     }
     let center = base.point.offset(0, -hem * size - step.rise)
-    if let gesture {
-      stamp(
-        art.get("Greetings", first + gesture), center, scale: size * bodyScale,
-        angle: step.lean, warm: true)
-    } else if carrying {
-      let sheet = gaze == .seller ? "WalkTops" : gaze == .path ? "StreetGaze" : "Glance"
+    if carrying {
+      let sheet = gaze == .path ? "StreetGaze" : "Glance"
       stamp(
         art.get(sheet, first + 2), center,
-        scale: size * (gaze == .seller ? bodyScale : self.levelScale(guest)),
+        scale: size * levelScale(guest),
         angle: step.lean, warm: true)
     } else {
-      stride(guest, step, center, gaze: gaze)
+      upperBody(guest, step, center, gaze: gaze, gesture: gesture)
     }
   }
 
@@ -176,7 +131,9 @@ extension MarketScene {
 
   /// Both shoulders and the hips are measured on the individual animal.
   /// The far arm stays behind the body as the head changes direction.
-  private func stride(_ guest: Guest, _ step: Walk.Sample, _ center: Point, gaze: Visit.Gaze) {
+  private func upperBody(
+    _ guest: Guest, _ step: Walk.Sample, _ center: Point, gaze: Visit.Gaze, gesture: CounterGesture?
+  ) {
     let first = guest.rawValue * 3
     let unit = step.mark.scale
     let arm: Double
@@ -194,17 +151,63 @@ extension MarketScene {
       return center.offset((x * c - shoulder.y * s) * unit, (x * s + shoulder.y * c) * unit)
     }
     let swing = step.swing * arc
-    stamp(
-      art.get("Puppets", first + 1), socket(-shoulder.x * 1.14),
-      scale: arm * unit * 0.93, angle: 0.15 - swing + step.lean, warm: true)
-    let blink =
-      gaze != .greeting && (time + Double(first) * 0.83).truncatingRemainder(dividingBy: 4.5) < 0.18
-    let sheet = blink || gaze == .path ? "StreetGaze" : "Glance"
-    stamp(
-      art.get(sheet, first + (blink || gaze == .greeting ? 1 : 0)), center,
-      scale: levelScale(guest) * unit, angle: step.lean, warm: true)
-    stamp(
-      art.get("Puppets", first + 1), socket(shoulder.x), scale: arm * unit,
-      angle: -0.07 + swing + step.lean, warm: true)
+    let sleeve = art.get("Puppets", first + 1)
+    let scale = levelScale(guest) * unit
+    let grip = gesture.flatMap { pose -> Point? in
+      guard pose.receive > 0 else { return nil }
+      let reach = guest == .duck ? Point(x: -70, y: -97) : Point(x: -91, y: -131)
+      let chest = Point(x: guest == .raccoon ? -54 : -66, y: -65)
+      let place = reach.toward(chest, fraction: pose.hold)
+      return center.offset(place.x * scale, place.y * scale)
+    }
+    // As a paw folds around the bag, project only the length of that sleeve.
+    // The torso, head and planted feet keep the customer's perspective.
+    func drawArm(near: Bool, turn: Double) -> Point? {
+      let pivot = socket(near ? shoulder.x : -shoulder.x * 1.14)
+      let width = arm * unit * (near ? 1.0 : 0.93)
+      var length = width
+      var angle = turn + step.lean
+      if let grip, let gesture, let paw = sleeve.tip, paw.y > 0 {
+        let dx = grip.x + (near ? 44 : -46) * scale - pivot.x
+        let dy = grip.y - pivot.y
+        let cross = paw.x * width
+        let along = sqrt(max(0, dx * dx + dy * dy - cross * cross))
+        let target = atan2(-dx, dy) + atan2(cross, along)
+        angle += (target - angle) * gesture.receive
+        length += (along / paw.y - width) * gesture.receive
+      }
+      return stamp(
+        sleeve, pivot, width: sleeve.size.width * width, height: sleeve.size.height * length,
+        angle: angle, warm: true)
+    }
+    let farHand = drawArm(near: false, turn: gesture?.far ?? (0.15 - swing))
+    // A blink only covers the eye. Use the same upward look from the instant
+    // both feet stop until the shopper takes the bag and looks ahead.
+    let torso = art.get(gaze == .path ? "StreetGaze" : "Glance", first + (gesture == nil ? 0 : 1))
+    let eye = stamp(torso, center, scale: scale, angle: step.lean, warm: true)
+    let phase = (time + Double(guest.rawValue) * 1.3).truncatingRemainder(dividingBy: 4.89)
+    if !reducedMotion, phase < 0.17, gesture?.bag == nil, let eye, let lid = art.closedEye(guest) {
+      stamp(lid, eye, scale: scale, angle: step.lean, warm: true)
+    }
+    if let gesture {
+      if let f = gesture.coin, let hand = farHand {
+        let start = hand.offset(-16 * unit, -16 * unit)
+        let end =
+          playback == .normal
+          ? layout.coinSpot : bunnyBase.offset(138 * bunnyScale, -225 * bunnyScale)
+        let coin = start.toward(end, fraction: f).offset(0, -sin(.pi * f) * 13)
+        stamp(art.get("Goods", 6), coin, width: 34, angle: f * 0.21, warm: true)
+      }
+      if let f = gesture.bag, let grip {
+        // Pass behind the near paw. Match the folded bag on the departing pose.
+        let from = layout.offerSpot
+        let clearance = max(0, 71 * unit - 0.58 * (grip.x - from.x))
+        let bag = from.toward(grip, fraction: f).offset(-clearance * sin(.pi * f), 0)
+        stamp(
+          art.get("Goods", 5), bag,
+          width: 84 + (108 * scale - 84) * f, angle: 0.09 * f, warm: true)
+      }
+    }
+    _ = drawArm(near: true, turn: gesture?.near ?? (-0.07 + swing))
   }
 }
