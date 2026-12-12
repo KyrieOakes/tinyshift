@@ -110,19 +110,23 @@ struct Home: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
           let total =
             Week(containing: context.date, records: model.records).days
-            .first { Calendar.current.isDate($0.id, inSameDayAs: context.date) }?.seconds ?? 0
+            .first { Calendar.current.isDate($0.id, inSameDayAs: context.date) }?.loaves ?? 0
           HStack(spacing: 6) {
-            Image(systemName: "clock").font(.system(size: 13, weight: .medium))
-            Text("今日专注")
-            Text(ClockCaption.compact(total)).fontWeight(.semibold)
+            LoafMark(size: 26)
+            Text("今日售出")
+            Text("\(total) 个面包").fontWeight(.semibold).monospacedDigit()
           }.font(.system(size: 13, design: .rounded)).foregroundStyle(market.muted)
         }
         Spacer()
-        if model.didFinish {
-          smallButton("结束今天", "moon.stars") { model.closeWindow?() }
-        } else if model.page == .home {
+        if model.page == .home {
           smallButton("试营业", "play.circle") { model.preview = true }
             .help("试看一单面包，不计入统计")
+          if model.didFinish {
+            smallButton("结束今天", "moon.stars") {
+              model.didFinish = false
+              model.closeWindow?()
+            }
+          }
         } else {
           Text("仅存于本机").font(.system(size: 13)).foregroundStyle(market.muted)
         }

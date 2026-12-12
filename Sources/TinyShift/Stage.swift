@@ -205,7 +205,7 @@ struct RunningView: View {
           .font(.system(size: width * 0.074, weight: .medium, design: .rounded))
           .monospacedDigit()
           .shadow(color: .black.opacity(0.38), radius: 4, y: 1)
-          .accessibilityLabel("已售 \(model.sold) 份，共 \(plan.total) 份")
+          .accessibilityLabel("已售 \(model.sold) 个面包，共 \(plan.total) 个")
       }
       HStack(spacing: width * 0.035) {
         RoundAction(
@@ -233,8 +233,17 @@ struct RunningView: View {
           .foregroundStyle(Color(hex: 0xFFDA8C))
         Text(session.mode.finishedName)
           .font(.system(size: width * 0.092, weight: .bold, design: .rounded))
-        Text(session.mode == .focus ? "这一轮专注了 \(Int(session.duration/60)) 分钟" : "番茄和小柏都休息好了")
-          .font(.system(size: width * 0.051, weight: .medium))
+        HStack(spacing: width * 0.047) {
+          Text("00:00")
+          if let plan = session.plan {
+            Label("\(model.sold) / \(plan.total)", systemImage: "basket")
+              .accessibilityLabel("售出全部 \(plan.total) 个面包")
+          } else {
+            Text("休息好了")
+          }
+        }
+        .font(.system(size: max(13, width * 0.061), weight: .medium, design: .rounded))
+        .monospacedDigit()
         Label("返回主页", systemImage: "arrow.turn.up.left")
           .font(.system(size: max(13, width * 0.048), weight: .semibold))
           .padding(.horizontal, 16).padding(.vertical, 10)

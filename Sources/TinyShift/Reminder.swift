@@ -61,7 +61,7 @@ import UserNotifications
       content.title = session.mode == .focus ? "面包卖完啦！" : "休息结束啦"
       content.body =
         session.mode == .focus
-        ? "你专注了 \(Int(session.duration/60)) 分钟。番茄和小柏等你回来。"
+        ? "番茄和小柏卖出了 \(session.plan?.total ?? 0) 个面包。点这里回到面包房。"
         : "点这里回到面包房，下一步由你决定。"
       let soundEnabled = play && settings.soundSetting == .enabled
       if soundEnabled { content.sound = .default }

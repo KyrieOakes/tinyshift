@@ -38,6 +38,9 @@ public struct Week: Sendable {
     public let interval: DateInterval
     public var id: Date { interval.start }
     public fileprivate(set) var seconds: Double = 0
+    /// Add segments before converting, so two half-minute sessions make one loaf.
+    /// Allow for floating-point noise when summing dates around a pause boundary.
+    public var loaves: Int { Int((seconds + 0.000001) / 60) }
     public fileprivate(set) var completions = 0
     public fileprivate(set) var partials = 0
   }
@@ -46,6 +49,8 @@ public struct Week: Sendable {
   public let start: Date
   public let end: Date
   public let meanCompleted: Double?
+  public var loaves: Int { days.reduce(0) { $0 + $1.loaves } }
+  public var averageLoaves: Double? { meanCompleted.map { $0 / 60 } }
   public var focusedDays: Int { days.filter { $0.seconds > 0 }.count }
   public var seconds: Double { days.reduce(0) { $0 + $1.seconds } }
   public var completions: Int { days.reduce(0) { $0 + $1.completions } }

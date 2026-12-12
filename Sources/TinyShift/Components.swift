@@ -82,14 +82,25 @@ struct RoundAction: View {
   }
 }
 
-struct ClockCaption {
-  static func compact(_ seconds: Double) -> String {
-    let minutes = Int(seconds) / 60
-    if minutes == 0 && seconds > 0 { return "\(max(1,Int(seconds))) 秒" }
-    if minutes >= 60 {
-      return minutes.isMultiple(of: 60) ? "\(minutes/60) 小时" : "\(minutes/60) 小时 \(minutes%60) 分"
-    }
-    return "\(minutes) 分钟"
+struct LoafMark: View {
+  let size: CGFloat
+  private static let croissant: NSImage = {
+    guard
+      let source = BakeryArt.image("Goods").cgImage(forProposedRect: nil, context: nil, hints: nil),
+      let detail = source.cropping(to: CGRect(x: 423, y: 110, width: 411, height: 274))
+    else { return NSImage(systemSymbolName: "basket", accessibilityDescription: nil)! }
+    return NSImage(cgImage: detail, size: .zero)
+  }()
+
+  var body: some View {
+    Image(nsImage: Self.croissant).resizable().interpolation(.high).scaledToFit()
+      .frame(width: size, height: size * 0.8)
+      .accessibilityHidden(true)
+  }
+
+  static func average(_ loaves: Double) -> String {
+    let number = loaves.formatted(.number.precision(.fractionLength(0...1)))
+    return "\(number) 个"
   }
 }
 
@@ -146,7 +157,7 @@ struct TimerOptions: View {
       Button(action: save) {
         Text("确定").frame(maxWidth: .infinity)
       }.controlSize(.large).buttonStyle(.borderedProminent)
-        .tint(Color(hex: 0xAC512B)).disabled(value == nil)
+        .tint(Color(hex: 0xAC512B)).disabled(value == nil).keyboardShortcut(.defaultAction)
     }
     .frame(width: 246).padding(21)
   }

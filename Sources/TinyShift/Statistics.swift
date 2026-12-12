@@ -55,24 +55,25 @@ struct WeekView: View {
       GeometryReader { box in
         let small = box.size.height < 428
         let accent = theme.accent
-        let peak = max(60.0, week.days.map(\.seconds).max() ?? 0)
+        let peak = max(1, week.days.map(\.loaves).max() ?? 0)
         VStack(spacing: small ? 14 : 24) {
           HStack(spacing: 0) {
             metric(
-              weekOffset == 0 ? "本周专注" : "全周专注", ClockCaption.compact(week.seconds), first: true)
+              weekOffset == 0 ? "本周售出" : "全周售出", "\(week.loaves) 个面包", first: true)
             metric("完成轮次", "\(week.completions) 次")
-            metric("学习天数", "\(week.focusedDays) 天")
-            metric("完整单次平均", week.meanCompleted.map(ClockCaption.compact) ?? "—")
+            metric("营业天数", "\(week.focusedDays) 天")
+            metric("每轮平均售出", week.averageLoaves.map(LoafMark.average) ?? "—")
           }
           .padding(.horizontal, 4)
           .padding(.top, small ? 6 : 12)
           Divider()
           HStack(alignment: .center) {
-            Text("每天的专注时间").font(.system(size: 17, weight: .semibold))
+            LoafMark(size: 30)
+            Text("每日面包销量").font(.system(size: 17, weight: .semibold))
             Spacer()
             HStack(spacing: 6) {
               Circle().fill(accent).frame(width: 8, height: 8)
-              Text("专注时长").font(.system(size: 12)).foregroundStyle(theme.muted)
+              Text("售出个数").font(.system(size: 12)).foregroundStyle(theme.muted)
             }
           }
           GeometryReader { chart in
@@ -86,17 +87,17 @@ struct WeekView: View {
               HStack(alignment: .bottom, spacing: 6) {
                 ForEach(week.days.indices, id: \.self) { i in
                   let d = week.days[i]
-                  let value = d.seconds
+                  let value = d.loaves
                   let future = d.id > context.date
                   let active = i == dayIndex
-                  let bar = max(3, CGFloat(value / peak) * max(1, chart.size.height - 86))
+                  let bar = max(3, CGFloat(value) / CGFloat(peak) * max(1, chart.size.height - 86))
                   Button {
                     selected = i
                   } label: {
                     VStack(spacing: 0) {
                       Spacer(minLength: 0)
                       if value > 0 {
-                        Text(ClockCaption.compact(value)).font(
+                        Text("\(value) 个").font(
                           .system(size: 11, weight: .medium, design: .rounded)
                         )
                         .lineLimit(1).minimumScaleFactor(0.66)
@@ -128,7 +129,7 @@ struct WeekView: View {
                     if here { hovered = i } else if hovered == i { hovered = nil }
                   }
                   .accessibilityLabel(
-                    "\(dateString(d.id))，\(ClockCaption.compact(value))，完成 \(d.completions) 次")
+                    "\(dateString(d.id))，售出 \(value) 个面包，完成 \(d.completions) 次")
                 }
               }
             }
@@ -137,11 +138,11 @@ struct WeekView: View {
             Image(systemName: "calendar")
             Text(dateString(day.id)).fontWeight(.medium)
             Text("·").opacity(0.6)
-            Text("专注 \(ClockCaption.compact(day.seconds))")
+            Text("售出 \(day.loaves) 个面包")
             Text("完成 \(day.completions) 次")
             if day.partials > 0 { Text("提前结束 \(day.partials) 次") }
             Spacer()
-            if week.seconds == 0 && week.completions == 0 { Text("这周还没有学习记录") }
+            if week.seconds == 0 && week.completions == 0 { Text("这周还没有开张") }
           }.foregroundStyle(theme.muted).font(.system(size: 13))
         }
         .padding(.vertical, small ? 20 : 27)

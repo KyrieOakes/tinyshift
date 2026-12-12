@@ -69,21 +69,20 @@ public struct MarketPlan: Equatable, Sendable, Codable {
   public let orders: [Order]
   public var total: Int { stock.reduce(0, +) }
 
-  /// Only 1...120 minutes are selectable. At 40 minutes the baskets hold 6 + 8 + 6.
+  /// Only 1...120 minutes are selectable. One loaf per minute. At 40 minutes the stock is 13 + 14 + 13.
   public init(minutes: Int, seed: UInt64) {
     let minutes = min(120, max(1, minutes))
     let duration = Double(minutes * 60)
     self.duration = duration
-    let n = min(24, max(3, (minutes + 1) / 2))
-    let side = n / 3
-    let stock = [side, n - 2 * side, side]
+    let side = minutes / 3
+    let stock = [side + (minutes % 3 == 2 ? 1 : 0), side + (minutes % 3 > 0 ? 1 : 0), side]
     self.stock = stock
     var generator = BakeryRandom(seed: seed)
     var breads = Loaf.allCases.flatMap { kind in
       Array(repeating: kind, count: stock[kind.rawValue])
     }
     // A single croissant is reserved for the last customer.
-    breads.remove(at: side)
+    breads.remove(at: stock[0])
     breads.shuffle(using: &generator)
     var grouped = [[Loaf]]()
     while let first = breads.popLast() {
@@ -95,26 +94,20 @@ public struct MarketPlan: Equatable, Sendable, Codable {
     }
     grouped.append([.croissant])
 
-    // Leave enough time for the longest two-item order, including entry and exit.
-    // Distribute only the remaining slack with jitter. The final slot is exact.
-    let gap = 16.0
-    let slots = grouped.count - 1
-    let first = min(duration - gap * Double(slots), 16 + generator.unit() * 4)
-    let slack = duration - gap * Double(slots) - first
-    let weights = (0..<slots).map { _ in 0.40 + generator.unit() }
-    let sum = weights.reduce(0, +)
-    var time = first
+    // Visitor arrivals vary, but the work budget is exact. A two-loaf order
+    // is handed over together only when both minutes have been earned.
+    var loaves = 0
     var shop = [Order]()
     var visitors = Guest.allCases
-    for (i, items) in grouped.enumerated() {
+    for items in grouped {
       if visitors.isEmpty { visitors = Guest.allCases }
       if visitors.count == Guest.allCases.count {
         visitors.shuffle(using: &generator)
         if visitors.last == shop.last?.guest { visitors.swapAt(0, visitors.count - 1) }
       }
       let guest = visitors.removeLast()
-      shop.append(Order(guest: guest, items: items, delivery: i == slots ? duration : time))
-      if i < slots { time += gap + weights[i] / sum * slack }
+      loaves += items.count
+      shop.append(Order(guest: guest, items: items, delivery: Double(loaves * 60)))
     }
     orders = shop
   }

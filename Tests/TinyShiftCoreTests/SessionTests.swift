@@ -82,6 +82,8 @@ final class SessionTests: XCTestCase {
     cal.timeZone = TimeZone(secondsFromGMT: 0)!
     let week = Week(containing: start, records: archive.records, calendar: cal)
     XCTAssertEqual(week.seconds, 47 * 60)
+    XCTAssertEqual(week.loaves, 47)
+    XCTAssertEqual(week.averageLoaves, 40)
     XCTAssertEqual(week.completions, 1)
     XCTAssertEqual(week.focusedDays, 1)
     XCTAssertEqual(week.meanCompleted, 40 * 60)
@@ -106,7 +108,22 @@ final class SessionTests: XCTestCase {
     XCTAssertEqual(a.seconds, 120)
     XCTAssertEqual(a.completions, 0)
     XCTAssertEqual(b.seconds, 180)
+    XCTAssertEqual(a.loaves, 2)
+    XCTAssertEqual(b.loaves, 3)
     XCTAssertEqual(b.completions, 1)
     XCTAssertEqual(b.meanCompleted, 300)
+  }
+
+  func testFractionalEffortEarnsOnlyWholeLoavesAfterDailySum() {
+    var archive = Archive()
+    for i in [0, 30, 60] {
+      var active = Session(mode: .focus, market: .spring, minutes: 1, now: t(Double(i)), seed: 81)
+      active.endEarly(at: t(Double(i + 30)))
+      archive.store(active)
+      let week = Week(containing: start, records: archive.records)
+      XCTAssertEqual(week.loaves, (i + 30) / 60)
+      XCTAssertNil(week.averageLoaves)
+      XCTAssertEqual(week.completions, 0)
+    }
   }
 }
