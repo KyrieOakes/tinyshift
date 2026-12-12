@@ -31,7 +31,9 @@ import TinyShiftCore
     // setNeedsDisplay is requested. Wake briefly on every seek, with the clock
     // fixed to the requested instant, then stop submitting frames altogether.
     settle = Task { [weak self] in
-      do { try await Task.sleep(for: .milliseconds(190)) } catch { return }
+      do {
+        try await Task.sleep(for: .milliseconds(self?.preferredFramesPerSecond == 4 ? 350 : 190))
+      } catch { return }
       self?.isPaused = true
     }
   }

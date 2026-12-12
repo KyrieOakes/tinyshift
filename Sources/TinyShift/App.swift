@@ -72,10 +72,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       self, selector: #selector(woke),
       name: NSWorkspace.didWakeNotification, object: nil)
     model.restore()
+    model.startOpeningChecks()
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(woke), name: .NSCalendarDayChanged, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(woke), name: .NSSystemTimeZoneDidChange, object: nil)
     reveal()
   }
 
-  @objc private func woke(_ notification: Notification) { model.tick() }
+  @objc private func woke(_ notification: Notification) {
+    model.tick()
+    model.checkOpening()
+  }
 
   private func reveal() {
     window.makeKeyAndOrderFront(nil)
@@ -89,7 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   func applicationWillTerminate(_ notification: Notification) {
+    model.stopOpeningChecks()
     model.save()
+    NotificationCenter.default.removeObserver(self)
     NSWorkspace.shared.notificationCenter.removeObserver(self)
   }
 
@@ -189,10 +199,19 @@ struct RootView: View {
         TrialView().transition(.opacity)
       } else {
         Home().transition(.opacity)
+          .blur(radius: model.board == nil ? 0 : 4)
+          .disabled(model.board != nil)
+          .accessibilityHidden(model.board != nil)
+        if let board = model.board {
+          BakeryNotice(board: board)
+            .transition(.opacity)
+            .zIndex(4)
+        }
       }
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: model.session?.id)
     .animation(reduced ? nil : .easeInOut(duration: 0.25), value: model.preview)
+    .animation(reduced ? nil : .easeOut(duration: 0.18), value: model.board)
     .alert(
       "本地记录",
       isPresented: Binding(

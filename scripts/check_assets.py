@@ -32,6 +32,12 @@ def check_atlas(name: str, frames: list[list[int]]) -> int:
 def main() -> None:
     recipes = json.loads((ART / "Frames.json").read_text())
     count = sum(check_atlas(name, frames) for name, frames in recipes.items())
+    # Notices are SwiftUI portraits split vertically at the midpoint.
+    count += check_atlas("Notices", [[0, 0, 887, 887], [887, 0, 1774, 887]])
+    expected = set(recipes) | {"AppIcon", "Spring", "Evening", "StudyCard", "RestCard", "Notices"}
+    actual = {file.stem for file in ART.glob("*.png")}
+    assert expected <= actual, f"Missing images: {expected - actual}"
+    assert len(list((ROOT / "docs/references").glob("*.png"))) == 2
     for folder in (ROOT / "docs/references", ART):
         for path in sorted(folder.glob("*.png")):
             with Image.open(path) as png:
@@ -39,6 +45,10 @@ def main() -> None:
                     assert png.size == (1586, 992)
                 if path.stem in ("Spring", "Evening"):
                     assert png.size == (1585, 992)
+                if path.stem == "Notices":
+                    assert png.size == (1774, 887)
+                if path.stem == "AppIcon":
+                    assert png.width == png.height and png.width >= 1024
                 png.verify()
     print(f"Validated {count} regions. PNG integrity OK.")
 

@@ -6,6 +6,7 @@ import TinyShiftCore
 @MainActor
 final class Model: ObservableObject {
   enum Page { case home, stats }
+  enum Board { case longBreak, opening }
   let clock: SessionClock
   let reminder: Reminder
   private let store: ArchiveStore?
@@ -15,12 +16,35 @@ final class Model: ObservableObject {
   private var pulse: Timer?
   private var shouldResume = false
   private var pendingNotification: String?
+  private var bell = OpeningBell()
+  private var bellTimer: Timer?
+  private var watchesForOpening = false
+  @Published private var openingDay: Date?
+  @Published private var askingForBreak = false
+  @Published var editing: Mode?
+  @Published var settingsOpen = false
+  @Published var openingReminders: Bool {
+    didSet {
+      defaults.set(openingReminders, forKey: "openingReminders")
+      checkOpening()
+    }
+  }
+  var board: Board? {
+    guard session == nil, !preview, page == .home, editing == nil, !settingsOpen else { return nil }
+    if askingForBreak { return .longBreak }
+    return openingDay != nil ? .opening : nil
+  }
 
   @Published var page: Page = .home
   @Published var market: Market { didSet { defaults.set(market.rawValue, forKey: "market") } }
   @Published var focusMinutes: Int { didSet { defaults.set(focusMinutes, forKey: "focusMinutes") } }
   @Published var restMinutes: Int { didSet { defaults.set(restMinutes, forKey: "restMinutes") } }
-  @Published var notify: Bool { didSet { defaults.set(notify, forKey: "notify") } }
+  @Published var notify: Bool {
+    didSet {
+      defaults.set(notify, forKey: "notify")
+      if !notify { reminder.clearOpening() }
+    }
+  }
   @Published var sound: Bool { didSet { defaults.set(sound, forKey: "sound") } }
   @Published var autoExpand: Bool { didSet { defaults.set(autoExpand, forKey: "autoExpand") } }
   @Published var calm: Bool { didSet { defaults.set(calm, forKey: "calm") } }
@@ -58,12 +82,13 @@ final class Model: ObservableObject {
     self.reminder = Reminder(enabled: allowSystemAlerts)
     defaults.register(defaults: [
       "focusMinutes": 40, "restMinutes": 10, "autoExpand": true,
-      "notify": true, "sound": true, "calm": false, "pace": 12,
+      "notify": true, "sound": true, "calm": false, "pace": 12, "openingReminders": true,
     ])
     market = Market(rawValue: defaults.string(forKey: "market") ?? "") ?? .spring
     focusMinutes = min(120, max(1, defaults.integer(forKey: "focusMinutes")))
     restMinutes = min(120, max(1, defaults.integer(forKey: "restMinutes")))
     notify = defaults.bool(forKey: "notify")
+    openingReminders = defaults.bool(forKey: "openingReminders")
     sound = defaults.bool(forKey: "sound")
     autoExpand = defaults.bool(forKey: "autoExpand")
     calm = defaults.bool(forKey: "calm")
@@ -88,6 +113,36 @@ final class Model: ObservableObject {
   func minutes(_ mode: Mode) -> Int { mode == .focus ? focusMinutes : restMinutes }
 
   func start(_ mode: Mode) {
+    guard session == nil, !preview, board == nil, editing == nil, !settingsOpen else { return }
+    if mode == .rest && restMinutes >= focusMinutes {
+      askingForBreak = true
+      return
+    }
+    begin(mode)
+  }
+
+  func confirmBoard() {
+    guard let board else { return }
+    dismissBoard()
+    begin(board == .longBreak ? .rest : .focus)
+  }
+
+  func adjustBreak() {
+    guard board == .longBreak else { return }
+    askingForBreak = false
+    editing = .rest
+  }
+
+  func dismissBoard() {
+    if askingForBreak {
+      askingForBreak = false
+    } else {
+      openingDay = nil
+      reminder.clearOpening()
+    }
+  }
+
+  private func begin(_ mode: Mode) {
     guard session == nil && !preview else { return }
     let new = Session(
       mode: mode, market: market, minutes: minutes(mode), now: clock.now,
@@ -104,6 +159,7 @@ final class Model: ObservableObject {
     archive.store(updated)
     save()
     updateReadout(updated)
+    checkOpening()
     if updated.isRunning {
       reminder.arm(updated, notify: notify, play: sound, clock: clock)
       let timer = Timer(timeInterval: 0.12, repeats: true) { [weak self] timer in
@@ -186,10 +242,26 @@ final class Model: ObservableObject {
     save()
     page = .home
     session = nil
+    checkOpening()
     endWindow?()
   }
 
   func handleNotification(_ key: String) {
+    if key.hasPrefix(Reminder.openingPrefix) {
+      let today = Calendar.current.startOfDay(for: clock.now)
+      guard key == Reminder.openingKey(on: today), openingReminders, !hasBread(on: clock.now),
+        session?.mode != .focus, archive.active?.mode != .focus
+      else { return }
+      openingDay = today
+      if session == nil {
+        editing = nil
+        preview = false
+        settingsOpen = false
+        page = .home
+      }
+      revealWindow?()
+      return
+    }
     guard let s = session else {
       if archive.active?.id.uuidString == key { pendingNotification = key }
       return
@@ -200,6 +272,53 @@ final class Model: ObservableObject {
     guard session?.completed == true else { return }
     revealWindow?()
     home()
+  }
+
+  func startOpeningChecks() {
+    watchesForOpening = true
+    checkOpening()
+  }
+
+  func stopOpeningChecks() {
+    watchesForOpening = false
+    bellTimer?.invalidate()
+    bellTimer = nil
+    reminder.clearOpening()
+  }
+
+  private func hasBread(on date: Date) -> Bool {
+    let today = Calendar.current.startOfDay(for: date)
+    return (Week(containing: date, records: records).days.first { $0.id == today }?.loaves ?? 0) > 0
+  }
+
+  /// Called at launch, at session boundaries, on wake, or by the single due timer.
+  /// No run-loop polling, scene callbacks or service scheduled outside the process.
+  func checkOpening() {
+    guard watchesForOpening else { return }
+    let now = clock.now
+    let today = Calendar.current.startOfDay(for: now)
+    let studying = session?.mode == .focus && session?.completed != true
+    let sold = hasBread(on: now)
+    let notifyNow = bell.evaluate(
+      at: now, enabled: openingReminders, studying: studying, hasSales: sold)
+    if !openingReminders || sold || studying || (openingDay != nil && openingDay != today) {
+      if openingDay != nil { openingDay = nil }
+      reminder.clearOpening()
+    }
+    if notifyNow {
+      openingDay = today
+      if notify { reminder.postOpening(on: today) }
+    }
+    bellTimer?.invalidate()
+    bellTimer = nil
+    guard let next = bell.next else { return }
+    let fire = Date().addingTimeInterval(max(0.25, next.timeIntervalSince(now)))
+    let timer = Timer(fire: fire, interval: 0, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated { self?.checkOpening() }
+    }
+    timer.tolerance = 6
+    RunLoop.main.add(timer, forMode: .common)
+    bellTimer = timer
   }
 
   func save() {

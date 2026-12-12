@@ -5,7 +5,6 @@ import TinyShiftCore
 
 struct Home: View {
   @EnvironmentObject var model: Model
-  @State private var settings = false
   @State private var weekOffset = 0
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Namespace private var nav
@@ -31,9 +30,9 @@ struct Home: View {
           Spacer()
           if model.page == .home { scenePicker } else { WeekPicker(offset: $weekOffset) }
           RoundAction(symbol: "gearshape", title: "偏好设置", size: 38, filled: true) {
-            settings.toggle()
+            model.settingsOpen.toggle()
           }
-          .popover(isPresented: $settings, arrowEdge: .bottom) {
+          .popover(isPresented: $model.settingsOpen, arrowEdge: .bottom) {
             PreferencesPanel().environmentObject(model)
           }
         }.frame(height: 62)
@@ -173,7 +172,14 @@ struct StartCard: View {
   let mode: Mode
   @Binding var minutes: Int
   let start: () -> Void
-  @State private var showTime = false
+  @EnvironmentObject private var model: Model
+  private var showTime: Binding<Bool> {
+    Binding(
+      get: { model.editing == mode },
+      set: { visible in
+        if visible { model.editing = mode } else if model.editing == mode { model.editing = nil }
+      })
+  }
   @State private var hover = false
   @Environment(\.accessibilityReduceMotion) private var reduced
   private var ink: Color { Color(hex: mode == .focus ? 0x743D25 : 0x25584D) }
@@ -208,7 +214,7 @@ struct StartCard: View {
           .accessibilityLabel("开始\(mode.name)，\(minutes) 分钟")
           .help("开始\(mode.name)")
         Button {
-          showTime.toggle()
+          model.editing = mode
         } label: {
           HStack(spacing: unit * 0.03) {
             Text(Session.countdown(Double(minutes * 60)))
@@ -228,7 +234,7 @@ struct StartCard: View {
         .padding(.leading, unit * 0.069).padding(.top, unit * 0.155)
         .accessibilityLabel("调整\(mode.name)时长")
         .help("调整时长")
-        .popover(isPresented: $showTime, arrowEdge: .bottom) {
+        .popover(isPresented: showTime, arrowEdge: .bottom) {
           TimerOptions(mode, minutes: $minutes)
         }
       }

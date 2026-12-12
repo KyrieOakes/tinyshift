@@ -11,6 +11,12 @@ import UserNotifications
   var tapped: ((String) -> Void)?
   private var ownsSound = false
   private var wantsSound = true
+  private var openingTicket: UUID?
+  private var lastOpening: String?
+  nonisolated static let openingPrefix = "TinyShift.shop."
+  nonisolated static func openingKey(on day: Date) -> String {
+    openingPrefix + String(Int(day.timeIntervalSinceReferenceDate))
+  }
   @Published var authorization: UNAuthorizationStatus = .notDetermined
 
   init(enabled: Bool) {
@@ -19,6 +25,44 @@ import UserNotifications
       ? UNUserNotificationCenter.current() : nil
     super.init()
     center?.delegate = self
+  }
+
+  func clearOpening() {
+    openingTicket = nil
+    guard let key = lastOpening else { return }
+    center?.removePendingNotificationRequests(withIdentifiers: [key])
+    center?.removeDeliveredNotifications(withIdentifiers: [key])
+    lastOpening = nil
+  }
+
+  /// Daily reminders are silent banners. Post only when due while the app is running.
+  func postOpening(on day: Date) {
+    guard let center else { return }
+    clearOpening()
+    let serial = UUID()
+    openingTicket = serial
+    let key = Self.openingKey(on: day)
+    lastOpening = key
+    Task {
+      var settings = await center.notificationSettings()
+      guard openingTicket == serial else { return }
+      if settings.authorizationStatus == .notDetermined {
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
+        settings = await center.notificationSettings()
+      }
+      guard openingTicket == serial else { return }
+      authorization = settings.authorizationStatus
+      guard authorization == .authorized || authorization == .provisional else { return }
+      let content = UNMutableNotificationContent()
+      content.title = "小柏在面包房等你"
+      content.body = "还有好多面包没卖呢。该学习啦，一起来开张吧！"
+      let note = UNNotificationRequest(identifier: key, content: content, trigger: nil)
+      try? await center.add(note)
+      if lastOpening != key {
+        center.removePendingNotificationRequests(withIdentifiers: [key])
+        center.removeDeliveredNotifications(withIdentifiers: [key])
+      }
+    }
   }
 
   func cancel(id: UUID) {
@@ -91,7 +135,8 @@ import UserNotifications
     willPresent notification: UNNotification,
     withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    completion([.banner, .sound])
+    completion(
+      notification.request.identifier.hasPrefix(Self.openingPrefix) ? [.banner] : [.banner, .sound])
   }
 
   nonisolated func userNotificationCenter(

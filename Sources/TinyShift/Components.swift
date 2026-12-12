@@ -183,6 +183,9 @@ struct PreferencesPanel: View {
       if model.notify && denied {
         Text("系统通知已关闭，到点仍会出现应用内提示。").font(.caption).foregroundStyle(.secondary)
       }
+      Toggle("未开张时每 20 分钟提醒", isOn: $model.openingReminders)
+      Text("今日卖出第一个面包后，提醒就会停。")
+        .font(.caption).foregroundStyle(.secondary)
       Toggle("减少环境动效", isOn: $model.calm)
       Divider()
       Text("动画帧率").font(.headline)

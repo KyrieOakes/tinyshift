@@ -190,3 +190,182 @@ final class ModelTests: XCTestCase {
     XCTAssertEqual(cleared.records.count, 1)
   }
 }
+
+extension ModelTests {
+  @MainActor func testBreakBoardRequiresExplicitConsentAndCanOpenDuration() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    let app = day.create()
+    app.focusMinutes = 15
+    app.restMinutes = 15
+    app.start(.rest)
+    XCTAssertNil(app.session)
+    XCTAssertEqual(app.board, .longBreak)
+    XCTAssertNil(try day.store.read().active)
+    app.adjustBreak()
+    XCTAssertEqual(app.editing, .rest)
+    XCTAssertNil(app.board)
+    app.restMinutes = 25
+    app.editing = nil
+    app.start(.rest)
+    XCTAssertEqual(app.board, .longBreak)
+    app.dismissBoard()
+    XCTAssertNil(app.board)
+    XCTAssertNil(app.session)
+    app.start(.rest)
+    app.confirmBoard()
+    let first = try XCTUnwrap(app.session)
+    XCTAssertEqual(first.mode, .rest)
+    XCTAssertEqual(first.duration, 25 * 60)
+    app.confirmBoard()
+    XCTAssertEqual(app.session?.id, first.id)
+    app.endEarly()
+    app.restMinutes = 14
+    app.start(.rest)
+    XCTAssertEqual(app.session?.mode, .rest)
+    XCTAssertNil(app.board)
+    XCTAssertTrue(app.records.isEmpty)
+  }
+
+  @MainActor func testOpeningBoardIsDeferredUntilHomeAndTodayFirstLoafStopsIt() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    day.date = Calendar.current.startOfDay(for: day.date).addingTimeInterval(8 * 3600)
+    let app = day.create()
+    app.notify = false
+    app.startOpeningChecks()
+    defer { app.stopOpeningChecks() }
+    day.advance(1199)
+    app.checkOpening()
+    XCTAssertNil(app.board)
+    app.page = .stats
+    day.advance(1)
+    app.checkOpening()
+    XCTAssertNil(app.board)
+    app.page = .home
+    XCTAssertEqual(app.board, .opening)
+    app.dismissBoard()
+    app.checkOpening()
+    XCTAssertNil(app.board)
+    app.preview = true
+    day.advance(1200)
+    app.checkOpening()
+    XCTAssertNil(app.board)
+    app.preview = false
+    XCTAssertEqual(app.board, .opening)
+    app.focusMinutes = 45
+    app.confirmBoard()
+    XCTAssertEqual(app.session?.mode, .focus)
+    day.advance(1200)
+    app.togglePause()
+    day.advance(3600)
+    app.checkOpening()
+    XCTAssertNil(app.board)
+    let today = Calendar.current.startOfDay(for: day.date)
+    app.handleNotification(Reminder.openingKey(on: today))
+    XCTAssertTrue(app.session?.paused == true)
+    app.togglePause()
+    day.advance(1500)
+    app.tick()
+    XCTAssertEqual(app.sold, 45)
+    app.home()
+    XCTAssertEqual(Week(containing: day.date, records: app.records).loaves, 45)
+    day.advance(2400)
+    app.checkOpening()
+    app.handleNotification(Reminder.openingKey(on: today))
+    XCTAssertNil(app.board)
+    let restart = day.create()
+    restart.startOpeningChecks()
+    defer { restart.stopOpeningChecks() }
+    day.advance(1200)
+    restart.checkOpening()
+    XCTAssertNil(restart.board)
+    day.date = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: today))
+    restart.checkOpening()
+    restart.handleNotification(Reminder.openingKey(on: today))
+    XCTAssertNil(restart.board)
+    day.advance(1200)
+    restart.checkOpening()
+    XCTAssertEqual(restart.board, .opening)
+  }
+
+  @MainActor func testOpeningNotificationDoesNotInterruptRestOrStackUp() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    let app = day.create()
+    let today = Calendar.current.startOfDay(for: day.date)
+    day.date = today.addingTimeInterval(3600)
+    app.startOpeningChecks()
+    defer { app.stopOpeningChecks() }
+    let key = Reminder.openingKey(on: today)
+    var revealed = 0
+    app.revealWindow = { revealed += 1 }
+    app.restMinutes = 30
+    app.start(.rest)
+    day.advance(1200)
+    app.checkOpening()
+    app.handleNotification(key)
+    XCTAssertNil(app.board)
+    XCTAssertEqual(app.session?.mode, .rest)
+    XCTAssertEqual(revealed, 1)
+    day.advance(600)
+    app.tick()
+    app.home()
+    XCTAssertEqual(app.board, .opening)
+    app.dismissBoard()
+    app.page = .stats
+    app.handleNotification(key)
+    XCTAssertEqual(app.page, .home)
+    XCTAssertEqual(app.board, .opening)
+    app.openingReminders = false
+    XCTAssertNil(app.board)
+    day.advance(2400)
+    app.checkOpening()
+    app.handleNotification(key)
+    XCTAssertEqual(revealed, 2)
+    XCTAssertNil(app.board)
+    app.openingReminders = true
+    day.advance(1199)
+    app.checkOpening()
+    XCTAssertNil(app.board)
+    day.advance(1)
+    app.checkOpening()
+    XCTAssertEqual(app.board, .opening)
+  }
+
+  @MainActor func testOpeningWaitsBehindTimeEditorAndBreakConsent() async {
+    let day = TestDay()
+    defer { day.clean() }
+    let app = day.create()
+    app.startOpeningChecks()
+    defer { app.stopOpeningChecks() }
+    app.focusMinutes = 5
+    app.start(.rest)
+    day.advance(1200)
+    app.checkOpening()
+    XCTAssertEqual(app.board, .longBreak)
+    app.adjustBreak()
+    XCTAssertNil(app.board)
+    app.editing = nil
+    XCTAssertEqual(app.board, .opening)
+    app.dismissBoard()
+    app.settingsOpen = true
+    day.advance(1200)
+    app.checkOpening()
+    XCTAssertNil(app.board)
+    app.settingsOpen = false
+    XCTAssertEqual(app.board, .opening)
+  }
+
+  @MainActor func testOnlySupportedFrameRatesAreRestored() async {
+    let day = TestDay()
+    defer { day.clean() }
+    XCTAssertEqual(day.create().pace, 12)
+    day.defaults.set(8, forKey: "pace")
+    XCTAssertEqual(day.create().pace, 12)
+    day.create().pace = 4
+    XCTAssertEqual(day.create().pace, 4)
+    day.create().pace = 12
+    XCTAssertEqual(day.create().pace, 12)
+  }
+}
