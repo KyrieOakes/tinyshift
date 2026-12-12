@@ -76,6 +76,12 @@ struct RabbitAction {
   var near: Point
   var far: Point
   var wave: Double = 0
+  var wristSwing: Double = 0
+  /// The elbow follows the lift, but the shoulder end of the puff sleeve
+  /// must stay on the apron even when the paw swings outwards.
+  var waveElbow: Point {
+    body.joint(71 + 15 * ease((wave - 0.24) / 0.57), -129 - 12 * wave)
+  }
   var bag: Point?
   var bagAngle: Double = 0
   var bagLift: Double = 1
@@ -176,12 +182,14 @@ extension CounterLayout {
     let left = order.map { $0.delivery - t } ?? -10
     let breath = calm ? 0 : sin(t * 1.76 + 0.81) + 0.16 * sin(t * 3.52)
     let tilt = calm ? 0 : 0.034 * sin(t * 1.27 + 1.3) + 0.019 * cos(t * 1.86)
-    let hello = reply ?? -10
-    let bye = after ?? -10
+    let hello = dusk ? -10 : (reply ?? -10)
+    // At dusk the bakers face into the same gap. Let the fox lower his paw
+    // before the rabbit reaches out. Both gestures finish during the exit.
+    let bye = (after ?? -10) - (dusk ? 1.5 : 0)
     let wave = max(
-      dusk ? 0 : bellCurve(hello, 0, 0.42, 1.18, 1.66),
+      bellCurve(hello, 0, 0.52, 1.12, 1.66),
       bellCurve(since, -0.48, 0.06, 0.74, 1.38),
-      bellCurve(bye, 0.08, 0.42, 1.33, 2.02))
+      bellCurve(bye, 0.08, 0.62, 1.33, 2.02))
     let wavePhase = hello >= 0 ? hello : (bye < 3 && bye >= 0 ? bye : since + 0.48)
     let wiggle = calm ? 0 : sin(11 * wavePhase)
     let listen = calm ? 0 : bellCurve(t.truncatingRemainder(dividingBy: 9.3), 5.7, 6.64, 7.32, 8.48)
@@ -211,9 +219,15 @@ extension CounterLayout {
         ? sin(7 * since + 0.42) < (-0.31) : listen > 0.53 || (calm || cos(0.91 * t) > 0.45))
     let near = body.joint(
       -40 + listen * 21, -63 - 48 * talk + breath * 1.5 + (calm ? 0 : 5 * talk * sin(8 * since)))
-    let far = body.joint(94 - 13 * listen, -64 - 54 * talk - 2 * breath)
-      .toward(body.joint(153 + 19 * wiggle, -208 + 4 * wiggle), fraction: wave)
-    var action = RabbitAction(body: body, near: near, far: far, wave: wave)
+    // Lift clear of the counter bell, then swing out around the floppy ear.
+    // Keep the wrist away from the shoulder when folding back into conversation.
+    let sweep = ease(wave / 0.72)
+    let restX = 94 - 13 * listen + 18 * talk
+    let restY = -64 - 36 * talk - 2 * breath
+    let far = body.joint(
+      restX + (174 - restX) * sweep + 11 * wiggle * wave,
+      restY + (-210 + 10 * wiggle - restY) * wave)
+    var action = RabbitAction(body: body, near: near, far: far, wave: wave, wristSwing: wiggle)
     guard let order, 0...5.12 ~= left else { return action }
     let bag = bunnyBase.offset(dusk ? 59 : 51, dusk ? -33 : -41)
     let opening = ease((4.81 - left) / 0.67)

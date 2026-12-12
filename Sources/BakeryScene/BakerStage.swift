@@ -28,13 +28,16 @@ extension MarketScene {
     if fox.fore < 1 { foxHand(fox, loaf: nil) }
 
     stamp(art.get("Aprons", 2), b.base, scale: 0.615 * b.unit, angle: b.lean, warm: true)
-    arm(b, to: bunny.far, fox: false, near: false)
+    if bunny.wave == 0 { arm(b, to: bunny.far, fox: false, near: false) }
     arm(b, to: bunny.near, fox: false, near: true)
     let base = b.joint(-1, -176 + b.nod)
     shoulderShade(base, b.unit)
     stamp(art.bakers.rabbit[b.expression], base, scale: b.unit, angle: b.lean + b.head, warm: true)
+    // Keep the entire greeting in front of the ear, including the cuff.
+    // Reaching for the tray and handling a bag keep their usual depth.
+    if bunny.wave > 0 { wavingArm(bunny) }
     if bunny.bag == nil {
-      mitten(b, to: bunny.far, fox: false, near: false, wave: bunny.wave)
+      mitten(b, to: bunny.far, fox: false, near: false, wave: bunny.wave, swing: bunny.wristSwing)
       mitten(b, to: bunny.near, fox: false, near: true)
     }
 
@@ -136,10 +139,33 @@ extension MarketScene {
       angle: theta - axis, alpha: alpha, warm: true)
   }
 
+  /// One puff sleeve from elbow to wrist. Allow more of the palm to show
+  /// when it faces the viewer, without adding a second sleeve as it extends.
+  private func wavingArm(_ rabbit: RabbitAction) {
+    let elbow = rabbit.waveElbow
+    let u = rabbit.body.unit
+    let scale = u * 0.283 * 0.93
+    let cuff = art.get("Aprons", 4)
+    guard let seam = cuff.tip, seam.y > 0 else {
+      arm(rabbit.body, to: rabbit.far, fox: false, near: false)
+      return
+    }
+    let theta = atan2(rabbit.far.y - elbow.y, rabbit.far.x - elbow.x)
+    let d = hypot(rabbit.far.x - elbow.x, rabbit.far.y - elbow.y)
+    let wrist = d - (12 + 12 * rabbit.wave) * u
+    // Match the cuff marker in Frames.json after lengthening the sleeve.
+    let cross = seam.x * scale
+    let along = sqrt(max(0, wrist * wrist - cross * cross))
+    stamp(
+      cuff, elbow, width: cuff.size.width * scale, height: cuff.size.height * along / seam.y,
+      angle: theta - atan2(along, cross), warm: true)
+  }
+
   private func mitten(
-    _ body: BakerPose, to end: Point, fox: Bool, near: Bool, wave: Double = 0, alpha: Double = 1
+    _ body: BakerPose, to end: Point, fox: Bool, near: Bool, wave: Double = 0,
+    swing: Double? = nil, alpha: Double = 1
   ) {
-    let turn = min(1, max(-1, (end.x - body.base.x - body.facing * 153 * body.unit) / 17))
+    let turn = swing ?? min(1, max(-1, (end.x - body.base.x - body.facing * 153 * body.unit) / 17))
     let angle = (near ? -0.29 : -0.62) + wave * (0.16 + 0.4 * turn)
     let w = (fox ? 62.0 : 61.0) * body.unit
     stamp(

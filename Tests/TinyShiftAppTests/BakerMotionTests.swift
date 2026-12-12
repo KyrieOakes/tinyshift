@@ -1,3 +1,4 @@
+import SpriteKit
 import TinyShiftCore
 import XCTest
 
@@ -5,6 +6,68 @@ import XCTest
 
 final class BakerMotionTests: XCTestCase {
   private func distance(_ a: CGPoint, _ b: CGPoint) -> Double { hypot(a.x - b.x, a.y - b.y) }
+
+  @MainActor func testRabbitWavesWithOneConnectedSleeveInFrontOfEar() async throws {
+    for market in Market.allCases {
+      let plan = MarketPlan(minutes: 1, seed: 71)
+      let scene = MarketScene(market: market, plan: plan)
+      let order = plan.orders[0]
+      let sleeve = scene.art.get("Aprons", 4)
+      let tip = try XCTUnwrap(sleeve.tip)
+      let paw = scene.art.get("Aprons", 7)
+      let foxPaw = scene.art.get("Aprons", 6)
+      let heads = scene.art.bakers.rabbit
+      var windows = [order.start - 0.48, order.delivery]
+      if market == .spring {
+        let street = try XCTUnwrap(scene.neighbors)
+        let reply = stride(from: 0.0, to: 45, by: 0.25).lazy
+          .flatMap { street.active(at: $0) }.first { $0.waves && !$0.rightward }
+        windows.append(try XCTUnwrap(reply).waveStart + 0.12)
+      }
+      for start in windows {
+        var lifted = 0
+        for frame in 0...86 {
+          let t = start + Double(frame) * PlaybackRate.normal.interval
+          scene.present(elapsed: t)
+          let pose = scene.layout.rabbit(
+            at: t, order: t < order.delivery ? order : nil,
+            after: t >= order.delivery ? t - order.delivery : nil,
+            reply: scene.answering, calm: false)
+          guard pose.wave > 0 else { continue }
+          let sprites = scene.children.compactMap { $0 as? SKSpriteNode }.filter { !$0.isHidden }
+          let head = try XCTUnwrap(
+            sprites.first { $0.texture === heads[pose.body.expression].texture })
+          let sleeves = sprites.filter { $0.texture === sleeve.texture }
+          let paws = sprites.filter { $0.texture === paw.texture }
+          XCTAssertEqual(sleeves.count, 2)
+          XCTAssertEqual(paws.count, 2)
+          let arm = try XCTUnwrap(sleeves.max { $0.position.x < $1.position.x })
+          let hand = try XCTUnwrap(paws.max { $0.position.x < $1.position.x })
+          XCTAssertGreaterThan(arm.zPosition, head.zPosition)
+          XCTAssertGreaterThan(hand.zPosition, arm.zPosition)
+          if market == .evening && t >= order.delivery {
+            // At dusk their waving paws share the space between the two bakers.
+            let fox = try XCTUnwrap(
+              sprites.filter { $0.texture === foxPaw.texture }.min { $0.position.x < $1.position.x }
+            )
+            let clearance = (fox.size.width + hand.size.width) / 2
+            XCTAssertGreaterThan(
+              distance(fox.position, hand.position), clearance, "Paws met at \(t)")
+          }
+          let cuff = arm.convert(CGPoint(x: tip.x, y: -tip.y), to: scene)
+          let reach = distance(cuff, hand.position) / pose.body.unit
+          XCTAssertEqual(reach, 12 + 12 * pose.wave, accuracy: 0.1, "Cuff to palm at \(t)")
+          if pose.wave > 0.8 {
+            lifted += 1
+            // The outer edge of the ear is 135 px right of the neck in Bunny.png.
+            let palm = head.convert(hand.position, from: scene)
+            XCTAssertGreaterThan(palm.x, 159, "Hand crossed ear at \(t)")
+          }
+        }
+        XCTAssertGreaterThan(lifted, 10)
+      }
+    }
+  }
 
   func testJointsMeetTheActualLoavesInEitherShop() throws {
     let plan = MarketPlan(minutes: 40, seed: 0)
@@ -81,7 +144,7 @@ final class BakerMotionTests: XCTestCase {
         var largest = 0.0
         var previous = joints(order.start - 1)
         for t in stride(
-          from: order.start - 1, through: order.delivery + 2.3, by: PlaybackRate.normal.interval)
+          from: order.start - 1, through: order.delivery + 3.6, by: PlaybackRate.normal.interval)
         {
           let current = joints(t)
           largest = max(largest, zip(previous, current).map(distance).max()!)
