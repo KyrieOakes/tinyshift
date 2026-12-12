@@ -6,7 +6,7 @@ import TinyShiftCore
 @MainActor
 final class Model: ObservableObject {
   enum Page { case home, stats }
-  let clock = SessionClock()
+  let clock: SessionClock
   let reminder: Reminder
   private let store: ArchiveStore?
   private let defaults: UserDefaults
@@ -40,7 +40,11 @@ final class Model: ObservableObject {
   var records: [ShiftRecord] { archive.records }
   var elapsed: Double { session?.elapsed(at: clock.now) ?? 0 }
 
-  init(defaults: UserDefaults = .standard, store: ArchiveStore?, allowSystemAlerts: Bool) {
+  init(
+    defaults: UserDefaults = .standard, store: ArchiveStore?, allowSystemAlerts: Bool,
+    clock: SessionClock = SessionClock()
+  ) {
+    self.clock = clock
     self.defaults = defaults
     self.store = store
     self.reminder = Reminder(enabled: allowSystemAlerts)
@@ -95,7 +99,11 @@ final class Model: ObservableObject {
     updateReadout(updated)
     if updated.isRunning {
       reminder.arm(updated, notify: notify, play: sound, clock: clock)
-      let timer = Timer(timeInterval: 0.12, repeats: true) { [weak self] _ in
+      let timer = Timer(timeInterval: 0.12, repeats: true) { [weak self] timer in
+        guard self != nil else {
+          timer.invalidate()
+          return
+        }
         MainActor.assumeIsolated { self?.tick() }
       }
       timer.tolerance = 0.035

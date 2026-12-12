@@ -3,15 +3,21 @@ import Foundation
 /// Effective time includes Mac sleep. Wall time determines the local day to credit.
 /// Hold a single instance for the process so clock adjustments cannot skip an order.
 public struct SessionClock: Sendable {
-  private let instant = ContinuousClock.now
-  private let epoch = Date()
-  public init() {}
-  public var now: Date {
-    let interval = instant.duration(to: .now).components
-    return epoch.addingTimeInterval(
-      Double(interval.seconds) + Double(interval.attoseconds) / 1e18
-    )
+  private let read: @Sendable () -> Date
+  public init() {
+    let origin = ContinuousClock.now
+    let epoch = Date()
+    self.read = {
+      let interval = origin.duration(to: .now).components
+      return epoch.addingTimeInterval(
+        Double(interval.seconds) + Double(interval.attoseconds) / 1e18
+      )
+    }
   }
+
+  /// Isolated tests and visual proofs can advance the same timeline without changing macOS time.
+  public init(reading: @escaping @Sendable () -> Date) { self.read = reading }
+  public var now: Date { read() }
 }
 
 public struct Session: Equatable, Codable, Identifiable, Sendable {
