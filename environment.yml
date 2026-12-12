@@ -1,0 +1,8 @@
+name: Tomato-Clock
+channels:
+  - defaults
+dependencies:
+  - python=3.12
+  - pillow=12.3
+  - numpy=2.5
+  - pip
