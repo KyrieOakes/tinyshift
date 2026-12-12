@@ -19,7 +19,7 @@ struct Preview {
     }
     let raw = arguments.contains("--raw")
     let target = URL(fileURLWithPath: value("output", "dist/proofs"), isDirectory: true)
-    if !raw && !arguments.contains("--soundtrack") {
+    if !raw && !arguments.contains("--soundtrack") && !arguments.contains("--audio") {
       try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
     }
     let seed = UInt64(value("seed", "71")) ?? 71
@@ -61,6 +61,19 @@ struct Preview {
       slots.allSatisfy({ $0.isFinite }), !(rest && clip != nil)
     else {
       throw NSError(domain: "Invalid preview options", code: 2)
+    }
+    if arguments.contains("--audio") {
+      let file = value("audio", "")
+      guard slots.count == 1, !file.isEmpty, file.hasSuffix(".wav") else {
+        throw NSError(domain: "Use --audio file.wav with one start time", code: 2)
+      }
+      let start = (clip?.start ?? 0) + slots[0]
+      let length = Double(count) / fps
+      let end = clip.map { $0.start + $0.length } ?? plan.duration
+      try ProofAudio.write(
+        Soundtrack(market: market, plan: rest ? nil : plan),
+        start: start, duration: length, end: end, to: URL(fileURLWithPath: file))
+      return
     }
     let width = Int((1585 * scale / 2).rounded()) * 2
     let height = Int((992 * scale / 2).rounded()) * 2

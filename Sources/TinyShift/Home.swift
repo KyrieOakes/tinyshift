@@ -29,6 +29,7 @@ struct Home: View {
           }.fixedSize()
           Spacer()
           if model.page == .home { scenePicker } else { WeekPicker(offset: $weekOffset) }
+          SoundButton(size: 38)
           RoundAction(symbol: "gearshape", title: "偏好设置", size: 38, filled: true) {
             model.settingsOpen.toggle()
           }

@@ -175,6 +175,7 @@ struct RunningView: View {
           VStack {
             HStack {
               Spacer()
+              SoundButton(size: 33, filled: false).glassCapsule()
               RoundAction(symbol: "arrow.up.left.and.arrow.down.right", title: "切换全屏", size: 33) {
                 fullScreen()
               }

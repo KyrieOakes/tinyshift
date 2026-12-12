@@ -18,6 +18,9 @@ fi
 swift build --product ScenePreview
 bin=$(swift build --show-bin-path)
 mkdir -p "$(dirname "$4")"
+temp=$(mktemp -d "${TMPDIR:-/tmp}/TinyShift-preview.XXXXXX")
+trap 'rm -f "$temp/mix.wav"; rmdir "$temp"' EXIT
+"$bin/ScenePreview" --market "$1" --trial "$2" --guest "$3" --whole --fps 24 --audio "$temp/mix.wav"
 "$bin/ScenePreview" --market "$1" --trial "$2" --guest "$3" --whole --raw --fps 24 --rate 24 |
     ffmpeg -v error -n -f rawvideo -pixel_format bgra -video_size 1586x992 -framerate 24 -i - \
-        -an -vcodec libx264 -preset medium -crf 16 -pix_fmt yuv420p -movflags +faststart "$4"
+        -i "$temp/mix.wav" -map 0:v -map 1:a -c:a aac -b:a 160k -vcodec libx264 -preset medium -crf 16 -pix_fmt yuv420p -movflags +faststart "$4"

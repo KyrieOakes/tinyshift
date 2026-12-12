@@ -31,14 +31,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         || Bundle.main.bundleIdentifier == "com.kyrieoakes.TinyShift.preview"
       {
         let defaults = UserDefaults(suiteName: "TinyShift.Demo.\(UUID())")!
-        model = Model(defaults: defaults, store: nil, allowSystemAlerts: false)
+        model = Model(
+          defaults: defaults, store: nil, allowSystemAlerts: false, soundOutput: DeviceAudio())
         model.sound = false
         model.autoExpand = false
       } else {
-        model = Model(store: archive, allowSystemAlerts: true)
+        model = Model(store: archive, allowSystemAlerts: true, soundOutput: DeviceAudio())
       }
     #else
-      model = Model(store: archive, allowSystemAlerts: true)
+      model = Model(store: archive, allowSystemAlerts: true, soundOutput: DeviceAudio())
     #endif
     super.init()
   }
@@ -82,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   @objc private func woke(_ notification: Notification) {
     model.tick()
+    if notification.name == NSWorkspace.didWakeNotification { model.audio.synchronize() }
     model.checkOpening()
   }
 
@@ -103,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   func applicationWillTerminate(_ notification: Notification) {
+    model.audio.stop()
     model.stopOpeningChecks()
     model.save()
     NotificationCenter.default.removeObserver(self)

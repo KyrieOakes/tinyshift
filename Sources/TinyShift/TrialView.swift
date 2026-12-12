@@ -37,6 +37,7 @@ struct TrialView: View {
           Text("试营业").font(.system(size: 17, weight: .semibold))
           Spacer()
           Text("不计入统计").font(.caption).foregroundStyle(.secondary)
+          SoundButton(size: 26)
           RoundAction(symbol: "xmark", title: "回到主页", size: 26, filled: true) {
             model.preview = false
           }.keyboardShortcut(.escape, modifiers: [])
@@ -109,8 +110,13 @@ struct TrialView: View {
       .environment(\.colorScheme, model.market.night ? .dark : .light)
     }
     .ignoresSafeArea()
+    .onDisappear { if model.session == nil { model.audio.stop() } }
     .task(id: origin) {
-      guard origin != nil else { return }
+      guard let origin, model.preview, !Task.isCancelled else { return }
+      let start = clip.start + offset
+      model.audio.play(market: clip.market, plan: clip.plan, until: clip.start + clip.length) {
+        start + max(0, Date().timeIntervalSince(origin))
+      }
       do { try await Task.sleep(for: .seconds(max(0, clip.length - playhead()))) } catch { return }
       stop(at: clip.length)
     }
@@ -122,6 +128,7 @@ struct TrialView: View {
     return min(clip.length, offset + running)
   }
   private func stop(at t: Double) {
+    model.audio.stop()
     origin = nil
     offset = max(0, min(t, clip.length))
   }

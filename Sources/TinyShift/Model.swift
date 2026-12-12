@@ -9,6 +9,15 @@ final class Model: ObservableObject {
   enum Board { case longBreak, opening }
   let clock: SessionClock
   let reminder: Reminder
+  let audio: ShopAudio
+  @Published var mix: SoundMix {
+    didSet {
+      if oldValue != mix {
+        mix.save(in: defaults)
+        audio.setMix(mix)
+      }
+    }
+  }
   private let store: ArchiveStore?
   private let defaults: UserDefaults
   private var archive = Archive()
@@ -51,7 +60,9 @@ final class Model: ObservableObject {
   @Published var autoExpand: Bool { didSet { defaults.set(autoExpand, forKey: "autoExpand") } }
   @Published var calm: Bool { didSet { defaults.set(calm, forKey: "calm") } }
   @Published var pace: PlaybackRate { didSet { defaults.set(pace.rawValue, forKey: "pace") } }
-  @Published var preview = false
+  @Published var preview = false {
+    didSet { if !preview && session == nil { audio.stop() } }
+  }
   @Published private(set) var session: Session?
   @Published private(set) var secondsLeft = 0
   @Published private(set) var sold = 0
@@ -76,9 +87,12 @@ final class Model: ObservableObject {
 
   init(
     defaults: UserDefaults = .standard, store: ArchiveStore?, allowSystemAlerts: Bool,
-    clock: SessionClock = SessionClock()
+    clock: SessionClock = SessionClock(), soundOutput: SoundOutput? = nil
   ) {
     self.clock = clock
+    let initialMix = SoundMix(defaults: defaults)
+    self.mix = initialMix
+    self.audio = ShopAudio(output: soundOutput, mix: initialMix)
     self.localDay = Calendar.current.startOfDay(for: clock.now)
     self.defaults = defaults
     self.store = store
@@ -167,6 +181,11 @@ final class Model: ObservableObject {
     checkOpening()
     if updated.isRunning {
       reminder.arm(updated, notify: notify, play: sound, clock: clock)
+      audio.play(market: updated.market, plan: updated.plan, until: updated.duration) { [clock] in
+        updated.elapsed(at: clock.now)
+      }
+    } else {
+      audio.stop()
     }
   }
 
@@ -244,6 +263,7 @@ final class Model: ObservableObject {
     guard let s = session else { return }
     pulse?.invalidate()
     pulse = nil
+    audio.stop()
     didFinish = s.completed
     reminder.cancel(id: s.id)
     archive.store(nil)

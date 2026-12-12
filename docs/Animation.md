@@ -67,7 +67,7 @@ swift run ScenePreview --market spring --trial minute --times 0,13,44,49.25,60,6
 swift run ScenePreview --minutes 40 --seed 71 --times 0,2399,2400 --output dist/proofs/live
 ```
 
-视频导出脚本需要开发机的 FFmpeg 支持 libx264。应用本身不需要 FFmpeg。脚本以每秒 24 帧导出无声的纯场景 MP4，省略 SwiftUI 计时与控制层，不覆盖已有文件。
+视频导出脚本需要开发机的 FFmpeg 支持 libx264。应用本身不需要 FFmpeg。脚本以每秒 24 帧导出带圣诞配乐与柜台音效的 MP4，省略 SwiftUI 计时与控制层，不覆盖已有文件。离线音轨和实时播放共用订单时间、素材与默认音量，详见[声音说明](Sound.md)。
 
 ```sh
 scripts/render-preview.sh spring first 0 dist/spring.mp4
