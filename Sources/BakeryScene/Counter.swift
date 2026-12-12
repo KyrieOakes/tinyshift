@@ -43,13 +43,13 @@ extension MarketScene {
     shadow(foxBase, 253, 46, 0.50)
     shadow(bunnyBase, 225, 44, 0.55)
 
-    var meeting: Point?
+    var grip: Grip?
     if let order, case .picking(let index) = frame.service {
-      meeting = pick(order, index, now)
+      grip = pick(order, index, now)
     } else {
       idleFox(frame.service, time: now)
     }
-    let bag = rabbit(order, frame, now)
+    let paw = rabbit(order, frame, now)
     for bread in Loaf.allCases {
       displayBasket(bread, count: frame.inventory.baskets[bread.rawValue])
     }
@@ -58,20 +58,42 @@ extension MarketScene {
     if let order {
       let picked = frame.inventory.tray
       for (i, item) in picked.enumerated() {
-        let offset = picked.count == 1 ? 0 : Double(i) * 41 - 21
-        let start = trayBase.offset(offset, -15)
-        let progress = ease((now - order.pack + 0.54) / 0.54)
-        let target = bag ?? start
-        let pos = start.toward(target, fraction: progress).offset(0, -sin(.pi * progress) * 42)
-        bread(item, pos, w: 66 - 20 * progress, tilt: -0.16 + 0.09 * Double(i))
+        // Keep the first loaf's place when a second one arrives. Ease off
+        // the last measured tong contact instead of jumping to the tray centre.
+        let offset = order.items.count == 1 ? 0.0 : (i == 0 ? sign * 21 : -sign * 21)
+        let drop = ease((now - order.place(i)) / 0.29)
+        let contact = trayBase.offset(-39 * sign, -19)
+        let start = contact.toward(trayBase.offset(offset, -15), fraction: drop)
+        let left = order.pack - now
+        let progress = ease((0.8 - left) / 0.67)
+        let take = ease((0.8 - left) / 0.16)
+        // The paw, not an independent parabola, takes the bread off the tray.
+        // When two are sold together they nest in a small stack in the same paw.
+        let hand = paw?.offset(offset * 0.44, -Double(i) * 12) ?? start
+        let pos = start.toward(hand, fraction: take)
+        bread(
+          item, pos, w: 66 + (1 - drop) * (75 * counterScale - 66) - 18 * progress,
+          tilt: -0.16 + 0.09 * Double(i))
+      }
+      if let paw, !picked.isEmpty, order.pack - now < 0.14 {
+        // Repeat just the bag's foreground over the loaf as it disappears inside.
+        let scale = bunnyScale * liftScale
+        stamp(art.get("BunnyLift", 6), paw.offset(6 * scale, 64 * scale), scale: scale, warm: true)
       }
       if now >= order.delivery - 2.05 && now < order.offer {
         let bagSpot = (dusk ? bunnyBase.offset(35, -16) : bunnyBase.offset(33, -21))
         shadow(bagSpot.offset(0, 47), 121, 22)
         stamp(art.get("Goods", 5), bagSpot, width: 83, warm: true)
       }
-      if let held = frame.inventory.tongs, let meeting {
-        bread(held, meeting.offset(0, 6), w: 75 * counterScale, tilt: -0.12)
+      // Only the nearer sleeve and tool come over the rim. The baker's
+      // apron and far paw remain behind the bread and never cover the basket.
+      if let grip {
+        if let arm = grip.foreground {
+          stamp(arm, grip.origin, scale: grip.scale, mirror: dusk, warm: true)
+        }
+        if let held = frame.inventory.tongs {
+          bread(held, grip.tip.offset(0, 6), w: 75 * counterScale, tilt: -0.12)
+        }
       }
     }
     let bell = dusk ? Point(x: 202, y: 662) : Point(x: 770, y: 520)
@@ -139,50 +161,70 @@ extension MarketScene {
     stamp(cell, pos, scale: foxScale, mirror: dusk, warm: true)
   }
 
-  /// Key poses are sampled at a lower cadence than the path. The grip and release
-  /// contacts are pinned to the inventory clock, even when a renderer skips a tick.
-  private func pick(_ order: Order, _ i: Int, _ now: Double) -> Point? {
-    let start = order.pickStart(i)
-    let local = now - start
-    let step = max(1, poseRate)
-    let t = floor(local * step) / step
+  private struct Grip {
+    let foreground: Cell?
+    let origin: Point
+    let scale: Double
+    let tip: Point
+  }
+
+  /// The near paw keeps the same pair of tongs from the basket to the tray.
+  /// Anchors on the apron hem and the jaws are measured separately on each drawing.
+  private func pick(_ order: Order, _ i: Int, _ now: Double) -> Grip? {
+    let local = now - order.pickStart(i)
+    let t = floor(local * poseRate) / max(1, poseRate)
     let kind = order.items[i]
     let at = bin(kind.rawValue)
+    let low = kind == .baguette ? art.get("FoxCarry", 5) : art.get("Tomato", 4)
+    let carryScale = foxScale * 0.808
+    let lowScale = kind == .baguette ? carryScale : foxScale
+    let hand = at.offset(kind == .pretzel ? 28 * sign : 0, -20)
+    let approach = Point(x: hand.x - sign * (low.tip?.x ?? 0) * lowScale, y: at.y - 4)
+    let reach = art.get("FoxCarry", 4)
+    let tray = trayBase.offset(-sign * 39, -25)
+    let target = tray.offset(
+      -sign * (reach.tip?.x ?? 0) * carryScale, -(reach.tip?.y ?? 0) * carryScale)
     let pose: Cell
-    let low = kind == .baguette ? art.get("FoxTail", 7) : art.get("Tomato", 4)
-    let reach = art.get("FoxTail", 6)
-    let hand = at.offset(kind == .pretzel ? 34 * sign : 0, -20)
-    let approach = Point(x: hand.x - sign * (low.tip?.x ?? 0) * foxScale, y: at.y - 2)
-    let target = trayBase.offset(
-      -sign * 34 - sign * (reach.tip?.x ?? 0) * foxScale, -15 - (reach.tip?.y ?? 0) * foxScale)
-    var p = foxBase
+    let p: Point
+    var scale = carryScale
+    var layer: Int?
     if now < order.grip(i) {
-      pose =
-        t < 0.22
-        ? art.get("Tomato", 2)
-        : t < 0.5 ? art.get("FoxTail", 3) : t < 0.79 ? art.get("Tomato", 3) : low
+      if t < 0.79 {
+        scale = foxScale
+        pose =
+          t < 0.22 ? art.get("Tomato", 2) : t < 0.5 ? art.get("FoxTail", 3) : art.get("Tomato", 3)
+      } else {
+        scale = lowScale
+        pose = low
+      }
       p = foxBase.toward(approach, fraction: ease(local / 0.90))
     } else if now < order.place(i) {
       let travel = (now - order.grip(i)) / (order.place(i) - order.grip(i))
-      pose =
-        t < 1.20
-        ? low
-        : t < 1.42
-          ? art.get("Tomato", 3)
-          : t < 1.61 ? art.get("Tomato", 5) : t < 1.78 ? art.get("Tomato", 6) : reach
-      p = approach.toward(target, fraction: ease(travel))
+      if t < 1.07 {
+        pose = low
+        scale = lowScale
+      } else {
+        let frame =
+          t < 1.23 ? (kind == .baguette ? 5 : 0) : t < 1.39 ? 1 : t < 1.57 ? 2 : t < 1.79 ? 3 : 4
+        pose = art.get("FoxCarry", frame)
+        layer = frame
+      }
+      p = approach.toward(target, fraction: ease(travel)).offset(0, -9 * sin(.pi * travel))
     } else {
-      pose = t < 2.23 ? reach : t < 2.43 ? art.get("Tomato", 6) : art.get("Tomato", 5)
+      let frame = t < 2.17 ? 4 : (t < 2.33 ? 3 : t < 2.43 ? 2 : 1)
+      pose = art.get("FoxCarry", frame)
+      layer = frame
       p = target.toward(foxBase, fraction: ease((local - 2) / 0.49))
     }
-    let hit = stamp(pose, p, scale: foxScale, mirror: dusk, warm: true)
-    // When the jaws dip into the basket, its front obscures the lowest part.
-    if let hit, now >= order.grip(i) && local < 1.29 {
-      return Point(x: hit.x, y: min(hit.y, at.y - 22))
+    guard var hit = stamp(pose, p, scale: scale, mirror: dusk, warm: true) else { return nil }
+    if now >= order.grip(i) && local < 1.29 {
+      hit.y = min(hit.y, at.y - 22)
     }
-    return hit
+    return Grip(foreground: layer.flatMap { art.arms[$0] }, origin: p, scale: scale, tip: hit)
+
   }
 
+  private var liftScale: Double { 0.805 }
   private func rabbit(_ order: Order?, _ frame: ShopFrame, _ t: Double) -> Point? {
     let since = t - (order?.start ?? 0)
     let until = (order?.delivery ?? 0) - t
@@ -195,6 +237,14 @@ extension MarketScene {
     case .hello:
       pose = since < 1.15 ? 2 : 3
     case .picking:
+      // Xiao Bai leans towards the buyer as Tomato crosses to the tray.
+      // Ease back before opening the bag. This keeps both faces unobscured.
+      if let order {
+        let part = (t - order.pickStart(0)).truncatingRemainder(dividingBy: 2.5)
+        let room = ease((part - 0.68) / 0.96) * ease((2.64 - part) / 0.63)
+        x += sign * (dusk ? 42 : 68) * room
+        y -= 4 * room
+      }
       let talk = [3, 3, 4, 3, 0, 4, 4, 3, 3, 4, 1, 4, 0, 4]
       pose = talk[Int(since * 3.1) % talk.count]
     case .ready:
@@ -205,10 +255,16 @@ extension MarketScene {
       }
     case .bagging:
       sheet = "BunnyService"
-      if until > 3.76 {
+      if until > 3.85 {
         pose = 1
-      } else if until > 3.05 {
-        pose = 2
+      } else if until > 2.85 {
+        // Critical entry into the bag follows the same timestamp as the cover layer.
+        let left = (order?.pack ?? t) - t
+        let frame =
+          left > 0.66
+          ? 0 : left > 0.52 ? 1 : left > 0.39 ? 2 : left > 0.26 ? 3 : left >= 0.14 ? 4 : 5
+        return stamp(
+          art.get("BunnyLift", frame), bunnyBase, scale: bunnyScale * liftScale, warm: true)
       } else if until > 2.70 {
         pose = 3
       } else if until > 2.42 {

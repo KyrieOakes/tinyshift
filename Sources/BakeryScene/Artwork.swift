@@ -75,6 +75,7 @@ struct Cell {
   }()
 
   private var assets: [String: [Cell]] = [:]
+  private(set) var arms: [Int: Cell] = [:]
 
   func get(_ name: String, _ index: Int = 0) -> Cell {
     if let cached = assets[name] { return cached[index] }
@@ -96,6 +97,9 @@ struct Cell {
       working = ctx.makeImage() ?? cg
     } else {
       working = cg
+    }
+    if name == "FoxCarry", let anchors = Self.frames[name] {
+      arms = Self.frontArms(cg, anchors: anchors)
     }
     let whole = SKTexture(cgImage: working)
     whole.filteringMode = .linear

@@ -45,6 +45,8 @@ def main() -> None:
                     assert png.size == (1586, 992)
                 if path.stem in ("Spring", "Evening"):
                     assert png.size == (1585, 992)
+                if path.stem in ("FoxCarry", "BunnyLift"):
+                    assert png.size == (1536, 1024)
                 if path.stem == "Notices":
                     assert png.size == (1774, 887)
                 if path.stem == "AppIcon":
