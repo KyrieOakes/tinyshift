@@ -1,7 +1,7 @@
 import Foundation
 import TinyShiftCore
 
-/// The same shop and timeline as live mode, with empty waiting time trimmed.
+/// The same shop and timeline as live mode, starting precisely at the buyer’s entrance.
 /// The shop can be scrubbed both ways without opening a session or writing a record.
 public struct TrialClip: Identifiable {
   public let market: Market
@@ -35,7 +35,7 @@ public struct TrialClip: Identifiable {
     let plan = Self.samples[(last ? 4 : 0) + guest.rawValue]
     self.plan = plan
     self.visit = Visit(
-      plan: plan, index: last ? plan.orders.count - 1 : 0, market: market, trial: true)
+      plan: plan, index: last ? plan.orders.count - 1 : 0, market: market)
   }
 
   public func phase(_ offset: Double) -> String {

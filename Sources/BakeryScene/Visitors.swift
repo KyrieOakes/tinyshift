@@ -16,12 +16,12 @@ extension MarketScene {
       case .entering:
         walk(guest, visit.entrance.sample(t - visit.entry, calm: reducedMotion), gaze: gaze)
       case .browsing:
-        let elapsed = t - visit.atLine
-        let motion = reducedMotion ? 0 : sin(elapsed * 1.45)
+        let choice = (t - visit.atLine) / (visit.stepUp - visit.atLine)
+        let motion = reducedMotion ? 0 : sin(.pi * choice)
         let still = Walk.Sample(
           mark: visit.entrance.to,
           feet: visit.entrance.sample(visit.entrance.duration).feet,
-          rise: motion * 1.5, lean: motion * 0.011, swing: motion * 0.12)
+          rise: -motion * 3.5, lean: -motion * 0.028, swing: motion * 0.15)
         walk(guest, still, gaze: gaze)
       case .steppingUp:
         walk(guest, visit.approach.sample(t - visit.stepUp, calm: reducedMotion), gaze: gaze)

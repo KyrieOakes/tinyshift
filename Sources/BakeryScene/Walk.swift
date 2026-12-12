@@ -101,9 +101,8 @@ struct Walk {
   }
 }
 
-/// Every visible customer owns exactly one order. Arrival and exit are part of the same trip.
-/// No extra "crowd" is attached to a phase change. The next trip may start while a customer
-/// pays, and the two keep their identities as they pass each other.
+/// Work backwards from service so even a single-customer shift has a short,
+/// purposeful visit. The street has its own pedestrians who never join this line.
 struct Visit {
   enum Leg { case entering, browsing, steppingUp, counter, carrying }
   let index: Int
@@ -118,7 +117,7 @@ struct Visit {
   var depart: Double { order.delivery + 0.52 }
   var gone: Double { depart + exit.duration }
 
-  init(plan: MarketPlan, index: Int, market: Market, trial: Bool = false) {
+  init(plan: MarketPlan, index: Int, market: Market) {
     let item = plan.orders[index]
     self.order = item
     self.index = index
@@ -153,29 +152,14 @@ struct Visit {
     entrance = Walk(who, from: start, to: line)
     approach = Walk(who, from: line, to: checkout, pace: 0.88)
     exit = Walk(who, from: checkout, to: end, pace: 1.06)
-    if trial {
-      stepUp = item.start - 0.75 - approach.duration
-      entry = stepUp - 1.0 - entrance.duration
-    } else {
-      let previous = index == 0 ? 0 : plan.orders[index - 1].delivery
-      let gap = item.delivery - previous
-      let kind = item.items.first?.rawValue ?? 0
-      let variety = (index * 13 + who.rawValue * 5 + kind * 7) % 17
-      // Vary when a customer comes to browse, not whether they survive a phase boundary.
-      // No one can be waiting past closing. Keep the last shopper alone for the finale.
-      let queues =
-        index > 0 && index + 1 < plan.orders.count && gap <= 60 && (index == 1 || variety < 5)
-      let waiting = item.start - 5.5 - Double(variety % 8)
-      let near = max(previous + 0.85, min(waiting, item.start - 0.35 - approach.duration))
-      stepUp = near
-      let arrival =
-        index == 0
-        ? -1.65
-        : queues
-          ? previous - 12.0 - Double(variety % 5)
-          : near - entrance.duration - (6 + Double(variety))
-      entry = min(arrival, near - entrance.duration - 0.1)
-    }
+    // No opening exception. A one-minute shift is both the first and the last sale.
+    // A double order already starts 2.5 seconds earlier, so it gets the same visit rhythm.
+    let variety = (index * 13 + who.rawValue * 5 + (item.items.first?.rawValue ?? 0) * 7) % 17
+    let bookend = index == 0 || index + 1 == plan.orders.count
+    let greeting = bookend ? 0.75 : 0.68 + Double(variety % 5) * 0.08
+    let choosing = bookend ? 1.0 : 0.64 + Double(variety % 7) * 0.13
+    stepUp = item.start - greeting - approach.duration
+    entry = stepUp - choosing - entrance.duration
   }
 
   /// The head is independent of the foot cycle. Only a customer standing at
@@ -190,9 +174,8 @@ struct Visit {
       if !calm && (0.49..<0.75).contains(f) { return .path }
       return .forward
     case .browsing:
-      let phase = (t - atLine + Double(order.guest.rawValue) * 0.67).truncatingRemainder(
-        dividingBy: 7.65)
-      return !calm && (2.1..<4.5).contains(phase) && stepUp - t > 0.36 ? .path : .forward
+      let f = (t - atLine) / (stepUp - atLine)
+      return !calm && (0.14..<0.70).contains(f) ? .path : .forward
     case .steppingUp:
       return .forward
     case .counter:

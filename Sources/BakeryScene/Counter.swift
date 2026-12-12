@@ -297,11 +297,9 @@ extension MarketScene {
     case .closed:
       pose = 2
     case .idle:
-      if let o = order, let visit = visits.first(where: { $0.index == frame.next }),
-        t >= visit.atCounter
-      {
-        let chat = o.start - t
-        pose = blink ? 1 : chat > 6.3 ? 3 : chat > 3 ? 4 : 0
+      if let visit = visits.first(where: { $0.index == frame.next }), t >= visit.stepUp {
+        // Catch the customer's eye on the final approach, then greet them.
+        pose = t < visit.atCounter ? 4 : 3
       } else {
         pose = blink ? 1 : t.truncatingRemainder(dividingBy: 10) > 8.3 ? 4 : 0
       }

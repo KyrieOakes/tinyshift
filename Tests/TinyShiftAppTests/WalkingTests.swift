@@ -17,6 +17,9 @@ final class WalkingTests: XCTestCase {
             XCTAssertLessThan(v.atLine, v.stepUp)
             XCTAssertLessThan(v.stepUp, v.atCounter)
             XCTAssertLessThan(v.atCounter, v.order.start)
+            XCTAssertLessThan(v.stepUp - v.atLine, 1.5)
+            XCTAssertLessThanOrEqual(v.order.start - v.atCounter, 1.001)
+            XCTAssertLessThan(v.order.delivery - v.entry, 25)
             XCTAssertEqual(v.leg(at: v.order.start), .counter)
             XCTAssertEqual(v.leg(at: v.order.delivery - 0.001), .counter)
             XCTAssertEqual(v.leg(at: v.order.delivery), .carrying)
@@ -41,6 +44,28 @@ final class WalkingTests: XCTestCase {
         }
       }
     }
+  }
+
+  func testNoShopperIsParkedOutsideForTheMinute() {
+    var animals = Set<Guest>()
+    for market in Market.allCases {
+      for seed in 0..<32 {
+        let minute = MarketPlan(minutes: 1, seed: UInt64(seed))
+        let v = Visit(plan: minute, index: 0, market: market)
+        animals.insert(v.order.guest)
+        XCTAssertGreaterThan(v.entry, 37)
+        XCTAssertNil(v.leg(at: 35))
+        XCTAssertEqual(v.order.start, 50)
+        XCTAssertEqual(v.stepUp - v.atLine, 1, accuracy: 0.001)
+        XCTAssertEqual(v.order.start - v.atCounter, 0.75, accuracy: 0.001)
+        XCTAssertEqual(v.gaze(during: .browsing, at: v.atLine + 0.4), .path)
+        let clip = TrialClip(market: market, last: true, guest: v.order.guest)
+        XCTAssertEqual(clip.delivery, 60 - v.entry, accuracy: 0.001)
+        XCTAssertEqual(minute.snapshot(at: 59.99).inventory.sold, 0)
+        XCTAssertEqual(minute.snapshot(at: 60).inventory.sold, 1)
+      }
+    }
+    XCTAssertEqual(animals, Set(Guest.allCases))
   }
 
   func testPlantDoesNotSlideAndGaitIsContinuous() {
