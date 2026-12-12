@@ -59,13 +59,34 @@ final class WalkingTests: XCTestCase {
         XCTAssertEqual(v.stepUp - v.atLine, 1, accuracy: 0.001)
         XCTAssertEqual(v.order.start - v.atCounter, 0.75, accuracy: 0.001)
         XCTAssertEqual(v.gaze(during: .browsing, at: v.atLine + 0.4), .path)
-        let clip = TrialClip(market: market, last: true, guest: v.order.guest)
+        let clip = TrialClip(market: market, section: .last, guest: v.order.guest)
         XCTAssertEqual(clip.delivery, 60 - v.entry, accuracy: 0.001)
         XCTAssertEqual(minute.snapshot(at: 59.99).inventory.sold, 0)
         XCTAssertEqual(minute.snapshot(at: 60).inventory.sold, 1)
       }
     }
     XCTAssertEqual(animals, Set(Guest.allCases))
+  }
+
+  func testStreetTrialStartsBeforeTheBuyerAndReplaysACompleteMinute() {
+    for market in Market.allCases {
+      for guest in Guest.allCases {
+        let trial = TrialClip(market: market, section: .minute, guest: guest)
+        XCTAssertEqual(trial.guest, guest)
+        XCTAssertEqual(trial.start, 0)
+        XCTAssertEqual(trial.delivery, 60)
+        XCTAssertEqual(trial.plan.total, 1)
+        XCTAssertNil(trial.visit.leg(at: 35))
+        XCTAssertEqual(trial.phase(0), "街坊散步")
+        XCTAssertEqual(trial.phase(59.9), "递出纸袋")
+        XCTAssertEqual(trial.phase(60), "带着面包离开")
+        XCTAssertEqual(trial.phase(trial.length), "今日售罄")
+        XCTAssertEqual(trial.plan.snapshot(at: 60).inventory.sold, 1)
+        XCTAssertEqual(trial.plan.snapshot(at: trial.length).inventory.sold, 1)
+        XCTAssertGreaterThan(trial.length, 60)
+        XCTAssertLessThan(trial.length, 69)
+      }
+    }
   }
 
   func testPlantDoesNotSlideAndGaitIsContinuous() {
@@ -98,7 +119,7 @@ final class WalkingTests: XCTestCase {
     for market in Market.allCases {
       for guest in Guest.allCases {
         for last in [true, false] {
-          let clip = TrialClip(market: market, last: last, guest: guest)
+          let clip = TrialClip(market: market, section: last ? .last : .first, guest: guest)
           XCTAssertEqual(clip.guest, guest)
           XCTAssertTrue(clip.visit.stepUp >= clip.visit.atLine)
           XCTAssertEqual(clip.visit.order.items, [.croissant])
@@ -118,7 +139,7 @@ extension WalkingTests {
   func testCustomersOnlyLookUpAfterBothFeetStop() throws {
     for market in Market.allCases {
       for guest in Guest.allCases {
-        let visit = TrialClip(market: market, last: true, guest: guest).visit
+        let visit = TrialClip(market: market, section: .last, guest: guest).visit
         for rate in [4.0, 12.0] {
           for calm in [true, false] {
             var sawGreeting = false

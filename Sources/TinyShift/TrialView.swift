@@ -16,12 +16,12 @@ extension Guest {
 struct TrialView: View {
   @EnvironmentObject private var model: Model
   @Environment(\.accessibilityReduceMotion) private var reduced
-  @State private var last = false
+  @State private var section = TrialClip.Section.first
   @State private var guest = Guest.bear
   @State private var origin: Date? = Date()
   @State private var offset: TimeInterval = 0
 
-  private var clip: TrialClip { TrialClip(market: model.market, last: last, guest: guest) }
+  private var clip: TrialClip { TrialClip(market: model.market, section: section, guest: guest) }
 
   var body: some View {
     let clip = clip
@@ -41,12 +41,17 @@ struct TrialView: View {
             model.preview = false
           }.keyboardShortcut(.escape, modifiers: [])
         }
-        Picker("订单", selection: $last) {
-          Text("第一单").tag(false)
-          Text("最后一单").tag(true)
+        Picker("试营业片段", selection: $section) {
+          Text("第一单").tag(TrialClip.Section.first)
+          Text("最后一单").tag(TrialClip.Section.last)
+          Text("街市一分钟").tag(TrialClip.Section.minute)
         }.labelsHidden().pickerStyle(.segmented)
-          .onChange(of: last) { _, isLast in
-            guest = isLast ? .hedgehog : .bear
+          .onChange(of: section) { _, selected in
+            switch selected {
+            case .first: guest = .bear
+            case .last: guest = .hedgehog
+            case .minute: guest = model.market.night ? .hedgehog : .duck
+            }
             replay()
           }
         Picker("顾客", selection: $guest) {
@@ -61,8 +66,15 @@ struct TrialView: View {
             HStack {
               Text(clip.phase(current)).fontWeight(.medium)
               Spacer()
-              Text("\(Int(current.rounded())) / \(Int(clip.length.rounded())) 秒").monospacedDigit()
-                .foregroundStyle(.secondary)
+              Group {
+                if section == .minute {
+                  Text(Session.countdown(max(0, clip.delivery - current))).monospacedDigit()
+                    .accessibilityLabel("距售罄还剩 \(max(0, Int(ceil(clip.delivery - current)))) 秒")
+                } else {
+                  Text("\(Int(current.rounded())) / \(Int(clip.length.rounded())) 秒")
+                    .monospacedDigit()
+                }
+              }.foregroundStyle(.secondary)
             }.font(.system(size: 12))
             Slider(value: Binding(get: { current }, set: { stop(at: $0) }), in: 0...clip.length)
               .accessibilityLabel("查看任意动作").tint(model.market.accent)
@@ -91,7 +103,7 @@ struct TrialView: View {
           }
         }
       }
-      .frame(width: 235).padding(18).glassBox(radius: 27)
+      .frame(width: 272).padding(18).glassBox(radius: 27)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
       .padding(.top, 51).padding(.trailing, 30)
       .environment(\.colorScheme, model.market.night ? .dark : .light)

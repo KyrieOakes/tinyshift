@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ "$#" != 4 ]] || [[ "$1" != spring && "$1" != evening ]] ||
-    [[ "$2" != first && "$2" != last ]] || [[ ! "$3" =~ ^[0-3]$ ]] || [[ "$4" != *.mp4 ]]; then
-    echo "Usage: $0 spring|evening first|last 0-3 path.mp4" >&2
+    [[ "$2" != first && "$2" != last && "$2" != minute ]] || [[ ! "$3" =~ ^[0-3]$ ]] || [[ "$4" != *.mp4 ]]; then
+    echo "Usage: $0 spring|evening first|last|minute 0-3 path.mp4" >&2
     exit 64
 fi
 if ! command -v ffmpeg >/dev/null; then

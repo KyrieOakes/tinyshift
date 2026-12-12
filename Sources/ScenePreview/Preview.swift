@@ -26,9 +26,14 @@ struct Preview {
     let market = Market(rawValue: value("market", "spring")) ?? .spring
     let minutes = Int(value("minutes", "40")) ?? 40
     let choice = value("trial", "")
-    let animal = Guest(rawValue: Int(value("guest", choice == "last" ? "3" : "0")) ?? 0) ?? .bear
-    let clip =
-      choice.isEmpty ? nil : TrialClip(market: market, last: choice == "last", guest: animal)
+    let section = TrialClip.Section(rawValue: choice)
+    guard choice.isEmpty || section != nil else {
+      throw NSError(domain: "Choose first, last or minute for --trial", code: 2)
+    }
+    let defaultAnimal = section == .minute ? (market == .spring ? 1 : 3) : section == .last ? 3 : 0
+    let animal =
+      Guest(rawValue: Int(value("guest", String(defaultAnimal))) ?? defaultAnimal) ?? .bear
+    let clip = section.map { TrialClip(market: market, section: $0, guest: animal) }
     let plan = clip?.plan ?? MarketPlan(minutes: minutes, seed: seed)
     let rest = arguments.contains("--rest")
     let fps = Double(value("fps", "12")) ?? 12
@@ -58,6 +63,7 @@ struct Preview {
         "Trial", clip.guest, "duration", clip.length, "pickup", clip.pick, "delivery", clip.delivery
       )
     }
+    stage.reducedMotion = arguments.contains("--reduced-motion")
     stage.poseRate = value("rate", "12") == "4" ? 4 : 12
     let pass = try RenderPass(width: width, height: height, scene: stage)
     for order in plan.orders where !raw && !rest {
