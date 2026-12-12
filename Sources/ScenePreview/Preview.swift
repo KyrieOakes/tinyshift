@@ -22,7 +22,11 @@ struct Preview {
     let seed = UInt64(value("seed", "71")) ?? 71
     let market = Market(rawValue: value("market", "spring")) ?? .spring
     let minutes = Int(value("minutes", "40")) ?? 40
-    let plan = MarketPlan(minutes: minutes, seed: seed)
+    let choice = value("trial", "")
+    let animal = Guest(rawValue: Int(value("guest", choice == "last" ? "3" : "0")) ?? 0) ?? .bear
+    let clip =
+      choice.isEmpty ? nil : TrialClip(market: market, last: choice == "last", guest: animal)
+    let plan = clip?.plan ?? MarketPlan(minutes: minutes, seed: seed)
     let rest = arguments.contains("--rest")
     let fps = Double(value("fps", "30")) ?? 30
     let count = Int(value("frames", "1")) ?? 1
@@ -34,7 +38,12 @@ struct Preview {
     let width = Int((1585 * scale / 2).rounded()) * 2
     let height = Int((992 * scale / 2).rounded()) * 2
     _ = NSApplication.shared
-    let stage = MarketScene(market: market, plan: rest ? nil : plan)
+    let stage = MarketScene(market: market, plan: rest ? nil : plan, trial: clip)
+    if let clip {
+      print(
+        "Trial", clip.guest, "duration", clip.length, "pickup", clip.pick, "delivery", clip.delivery
+      )
+    }
     stage.poseRate = Double(value("rate", "8")) ?? 8
     let pass = try RenderPass(width: width, height: height, scene: stage)
     for order in plan.orders {
@@ -44,7 +53,7 @@ struct Preview {
     for (block, slot) in slots.enumerated() {
       for index in 0..<count {
         try autoreleasepool {
-          let t = slot + Double(index) / fps
+          let t = (clip?.start ?? 0) + slot + Double(index) / fps
           stage.present(elapsed: t)
           let path = target.appendingPathComponent(
             String(format: "%04d.png", block * count + index))

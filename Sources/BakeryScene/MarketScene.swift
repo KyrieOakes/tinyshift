@@ -18,10 +18,12 @@ import TinyShiftCore
   private var used = 0
   private let eveningTint = NSColor(srgbRed: 0.88, green: 0.47, blue: 0.31, alpha: 1)
 
-  public init(market: Market, plan: MarketPlan?) {
+  public init(market: Market, plan: MarketPlan?, trial: TrialClip? = nil) {
     self.market = market
-    self.plan = plan
-    if let plan {
+    self.plan = trial?.plan ?? plan
+    if let trial {
+      visits = [trial.visit]
+    } else if let plan {
       visits = plan.orders.indices.map { Visit(plan: plan, index: $0, market: market) }
     } else {
       visits = []

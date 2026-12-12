@@ -188,3 +188,16 @@ SECOND COLUMN: resting for a moment with both arms hanging DOWN at sides, eyes c
 THIRD COLUMN: both empty paws (or wings) raised high and outstretched toward our LEFT at face level, open eyes, looking up with excitement, eager to receive an item which has not yet been handed over. No other items in any cells.
 Row 1 brown teddy in denim overalls with cream sleeves, row 2 white duck sailor with wings, row 3 raccoon in sage sweater, row 4 hedgehog in yellow raincoat. Keep exactly the same portrait sheet composition and character proportions with ample TRANSPARENT space between them. No props. No text, no lettering, no frame, no rows/dividing marks, no background, no ground shadows. No visible shoes or legs. Look like miniature plush toys with soft upper-left light.
 ```
+
+## Puppets.png
+
+参考图为 WalkTops。步行的前后摆臂绕肩部锚点转动，步幅由行人走过的距离决定。
+
+```text
+Use case: edit production assets for a tiny toy bakery for an animator. Please make a transparent sprite sheet of SEPARATED puppet parts to animate the swinging arms of the four uploaded miniature toy animals. Keep the same portrait 3 column by 4 row layout but replace content of each cell as follows. Maintain the exact plush fabric lighting, sizes, identity, stitching detail, warm color and costumes of the reference. Treat this as a clean toy assembly diagram without words.
+LEFT COLUMN (cells 1,4,7,10): the same four adorable stuffed toy heads attached to their round stuffed torsos, LOOKING TO THE LEFT smiling softly. Keep their soft tails, rounded bottoms and full heads. Remove BOTH arms and feet and do not show sleeves attached; the sides of the tummy are smooth and seamless and look like an unfinished plushie toy onto which we can attach separate plush arms. NO arms, no shoulder seams or sockets or stitches. In the left column there are exactly four toys, one in each row.
+MIDDLE COLUMN (cells 2,5,8,11): JUST ONE detached toy arm part of the toy of that row, with the correct matching SLEEVE FABRIC including the nice matching knitted cuffs and rounded furry P A W at the end. A straight plush toy arm viewed in SIDE VIEW oriented VERTICALLY with the soft round shoulder at the top and plush hand at the BOTTOM. No body, no faces here, only one arm per cell, designed to exactly match the toy to the left. In duck row this is a single fluffy cream colored vertical duck wing, no sleeve.
+RIGHT COLUMN (cells 3,6,9,12): just one matching arm piece with a little bend in elbow, angled 20 degrees down and toward our LEFT, matching the same toy character. No bodies, no faces.
+Row one: teddy bear in denim overalls and cream sweater. Each arm part has the cream knitted fabric sleeve with a brown teddy paw. Row two: sailor duckling, separate fluffy ivory wing parts. Row three: raccoon with stripe tail in green knit sweater and matching green long sleeves with brown furry paws. Row four: hedgehog in yellow coat; each arm part has a yellow coat sleeve and a little beige paw.
+Strict grid, each part complete with plenty of transparent padding all around, only 4 faces in the image all in the LEFT column. NO HANDHELD PROPS NO BAGS NO LEGS NO FEET. Transparent alpha PNG, no text, labels, cell outlines, cast shadows or background.
+```

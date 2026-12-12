@@ -93,7 +93,7 @@ extension MarketScene {
       let left = Walk.Foot(ground: mark.point.offset(-29 * mark.scale, -6 * mark.scale))
       let right = Walk.Foot(ground: mark.point.offset(29 * mark.scale, 0))
       let still = Walk.Sample(
-        mark: mark, feet: [left, right], rise: 1.6 * sway, lean: 0.012 * sway, arms: 0)
+        mark: mark, feet: [left, right], rise: 1.6 * sway, lean: 0.012 * sway, swing: 0)
       walk(guest, still, gesture: sniff ? 1 : 2)
       return
     }
@@ -139,17 +139,47 @@ extension MarketScene {
         art.get("Footsteps", first + foot.pose), foot.ground.offset(0, -foot.height),
         scale: size * footScale, warm: true)
     }
-    let body: Cell
-    if let gesture {
-      body = art.get("Greetings", first + gesture)
-    } else if carrying {
-      body = art.get("WalkTops", first + 2)
-    } else if step.arms == 1 {
-      body = art.get("Greetings", first)
-    } else {
-      body = art.get("WalkTops", first)
-    }
     let center = base.point.offset(0, -hem * size - step.rise)
-    stamp(body, center, scale: size * bodyScale, angle: step.lean, warm: true)
+    if let gesture {
+      stamp(
+        art.get("Greetings", first + gesture), center, scale: size * bodyScale,
+        angle: step.lean, warm: true)
+    } else if carrying {
+      stamp(
+        art.get("WalkTops", first + 2), center, scale: size * bodyScale, angle: step.lean,
+        warm: true)
+    } else {
+      stride(guest, step, center)
+    }
+  }
+
+  /// Both shoulders and the hips are measured on the individual animal.
+  /// Use one stable head throughout the walk, with the far arm behind the body.
+  private func stride(_ guest: Guest, _ step: Walk.Sample, _ center: Point) {
+    let first = guest.rawValue * 3
+    let unit = step.mark.scale
+    let torso: Double
+    let arm: Double
+    let shoulder: Point
+    let arc: Double
+    switch guest {
+    case .bear: (torso, arm, shoulder, arc) = (0.93, 0.61, Point(x: 53, y: -110), 0.43)
+    case .duck: (torso, arm, shoulder, arc) = (0.88, 0.435, Point(x: 46, y: -86), 0.54)
+    case .raccoon: (torso, arm, shoulder, arc) = (0.92, 0.60, Point(x: 55, y: -107), 0.47)
+    case .hedgehog: (torso, arm, shoulder, arc) = (0.88, 0.60, Point(x: 42, y: -110), 0.48)
+    }
+    func socket(_ x: Double) -> Point {
+      let c = cos(step.lean)
+      let s = sin(step.lean)
+      return center.offset((x * c - shoulder.y * s) * unit, (x * s + shoulder.y * c) * unit)
+    }
+    let swing = step.swing * arc
+    stamp(
+      art.get("Puppets", first + 1), socket(-shoulder.x * 1.14),
+      scale: arm * unit * 0.93, angle: 0.15 - swing + step.lean, warm: true)
+    stamp(art.get("Puppets", first), center, scale: torso * unit, angle: step.lean, warm: true)
+    stamp(
+      art.get("Puppets", first + 1), socket(shoulder.x), scale: arm * unit,
+      angle: -0.07 + swing + step.lean, warm: true)
   }
 }

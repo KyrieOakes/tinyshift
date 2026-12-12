@@ -68,4 +68,23 @@ final class WalkingTests: XCTestCase {
       }
     }
   }
+
+  func testAllTrialVariantsUseOneRealBuyerAndACompleteExit() {
+    for market in Market.allCases {
+      for guest in Guest.allCases {
+        for last in [true, false] {
+          let clip = TrialClip(market: market, last: last, guest: guest)
+          XCTAssertEqual(clip.guest, guest)
+          XCTAssertTrue(clip.visit.stepUp >= clip.visit.atLine)
+          XCTAssertEqual(clip.visit.order.items, [.croissant])
+          XCTAssertLessThan(clip.pick, clip.delivery)
+          XCTAssertLessThan(clip.delivery, clip.length)
+          XCTAssertLessThan(clip.visit.gone - clip.visit.order.delivery, 8)
+          XCTAssertNil(clip.visit.leg(at: clip.start + clip.length))
+          XCTAssertEqual(
+            clip.plan.snapshot(at: clip.start + clip.delivery).inventory.sold, last ? 40 : 1)
+        }
+      }
+    }
+  }
 }

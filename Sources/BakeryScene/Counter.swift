@@ -241,7 +241,9 @@ extension MarketScene {
     case .closed:
       pose = 2
     case .idle:
-      if let o = order, frame.next < visits.count, t >= visits[frame.next].atCounter {
+      if let o = order, let visit = visits.first(where: { $0.index == frame.next }),
+        t >= visit.atCounter
+      {
         let chat = o.start - t
         pose = blink ? 1 : chat > 6.3 ? 3 : chat > 3 ? 4 : 0
       } else {

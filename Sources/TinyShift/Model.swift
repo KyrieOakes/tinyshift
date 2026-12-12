@@ -37,6 +37,14 @@ final class Model: ObservableObject {
   var revealWindow: (() -> Void)?
   var closeWindow: (() -> Void)?
 
+  /// Give the final customer time to leave. Session credit and sale counts have
+  /// already stopped at zero and acknowledging the result always takes priority.
+  var sceneTime: Double {
+    guard let s = session else { return 0 }
+    guard s.mode == .focus, s.completed, let end = s.ended else { return s.elapsed(at: clock.now) }
+    return s.duration + max(0, min(8, clock.now.timeIntervalSince(end)))
+  }
+
   var records: [ShiftRecord] { archive.records }
   var elapsed: Double { session?.elapsed(at: clock.now) ?? 0 }
 

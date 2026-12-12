@@ -7,7 +7,8 @@ import TinyShiftCore
 /// Visibility affects rendering only. The timer and the scheduled alert outlive this view.
 @MainActor final class ShopView: SKView {
   private var visibility: NSObjectProtocol?
-  var frozen = false { didSet { if frozen != oldValue { refresh() } } }
+  private var settle: Task<Void, Never>?
+  var lastStill: Double? { didSet { if lastStill != oldValue { refresh() } } }
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     if let visibility { NotificationCenter.default.removeObserver(visibility) }
@@ -23,9 +24,19 @@ import TinyShiftCore
   }
   private func refresh() {
     let occluded = window.map { !$0.occlusionState.contains(.visible) } ?? true
-    isPaused = occluded || frozen
+    settle?.cancel()
+    isPaused = occluded
+    guard !occluded, lastStill != nil else { return }
+    // SKView won't composite a new drawable while isPaused is true, even if
+    // setNeedsDisplay is requested. Wake briefly on every seek, with the clock
+    // fixed to the requested instant, then stop submitting frames altogether.
+    settle = Task { [weak self] in
+      do { try await Task.sleep(for: .milliseconds(190)) } catch { return }
+      self?.isPaused = true
+    }
   }
   deinit {
+    settle?.cancel()
     if let visibility { NotificationCenter.default.removeObserver(visibility) }
   }
 }
@@ -36,6 +47,7 @@ struct SceneCanvas: NSViewRepresentable {
   var rate: Int
   var calm: Bool
   var freeze: Bool
+  var trial: TrialClip? = nil
   let clock: () -> TimeInterval
 
   func makeNSView(context: Context) -> ShopView {
@@ -43,7 +55,7 @@ struct SceneCanvas: NSViewRepresentable {
     view.allowsTransparency = false
     view.ignoresSiblingOrder = true
     view.shouldCullNonVisibleNodes = true
-    let scene = MarketScene(market: market, plan: plan)
+    let scene = MarketScene(market: market, plan: plan, trial: trial)
     scene.poseRate = Double(rate)
     scene.reducedMotion = calm
     scene.elapsedTime = clock
@@ -59,12 +71,13 @@ struct SceneCanvas: NSViewRepresentable {
     stage.reducedMotion = calm
     let preferred = calm ? 15 : 30
     if view.preferredFramesPerSecond != preferred { view.preferredFramesPerSecond = preferred }
-    if freeze && !view.frozen {
+    let target = freeze ? clock() : nil
+    if let target, view.lastStill != target {
       // Present the exact contact pose before drawing is suspended, even after a wake.
-      stage.present(elapsed: clock())
+      stage.present(elapsed: target)
       view.setNeedsDisplay(view.bounds)
     }
-    view.frozen = freeze
+    view.lastStill = target
   }
 
   static func dismantleNSView(_ view: ShopView, coordinator: ()) {
@@ -105,6 +118,7 @@ struct RunningView: View {
   @EnvironmentObject var model: Model
   @Environment(\.accessibilityReduceMotion) private var reduce
   let session: Session
+  @State private var farewellEnded = false
   let fullScreen: () -> Void
 
   var body: some View {
@@ -120,9 +134,10 @@ struct RunningView: View {
         FullBleed(market: market) {
           SceneCanvas(
             market: market, plan: session.plan, rate: model.pace, calm: reduce || model.calm,
-            freeze: session.paused || session.completed
+            freeze: session.paused
+              || (session.completed && (session.mode == .rest || farewellEnded))
           ) { [weak model = model] in
-            model?.elapsed ?? session.credited
+            model?.sceneTime ?? session.credited
           }
         }
         if !market.night {
@@ -166,6 +181,12 @@ struct RunningView: View {
       .environment(\.colorScheme, .dark)
     }
     .ignoresSafeArea()
+    .task(id: session.completed) {
+      guard session.completed, session.mode == .focus, let end = session.ended else { return }
+      let still = max(0, 8 - model.clock.now.timeIntervalSince(end))
+      do { try await Task.sleep(for: .seconds(still)) } catch { return }
+      farewellEnded = true
+    }
     .alert("提前结束本次\(session.mode.name)？", isPresented: $model.confirmingStop) {
       Button("继续\(session.mode.name)", role: .cancel) { model.cancelStop() }
       Button("结束", role: .destructive) { model.endEarly() }
@@ -250,88 +271,5 @@ struct RunningView: View {
           .background(.white.opacity(0.17), in: Capsule()).padding(.top, 5)
       }.frame(width: width).padding(.vertical, width * 0.09).glassBox(radius: width * 0.124)
     }.buttonStyle(Pressure()).keyboardShortcut(.return, modifiers: [])
-  }
-}
-
-struct TrialView: View {
-  @EnvironmentObject var model: Model
-  @Environment(\.accessibilityReduceMotion) private var reduced
-  @State private var start = Date()
-  @State private var last = false
-  @State private var paused: Date?
-  private static let plan: MarketPlan = {
-    for seed in 0...1024 {
-      let p = MarketPlan(minutes: 40, seed: UInt64(seed))
-      if p.orders[0].guest == .bear && p.orders[0].items == [.croissant]
-        && p.orders.last?.guest == .hedgehog
-      {
-        return p
-      }
-    }
-    return MarketPlan(minutes: 40, seed: 71)
-  }()
-
-  var body: some View {
-    let end = last ? Self.plan.duration : Self.plan.orders[0].delivery
-    let counter = { [start, paused, last] in
-      end - 11.8 + min(last ? 11.8 : 14.8, (paused ?? Date()).timeIntervalSince(start))
-    }
-    ZStack(alignment: .bottom) {
-      FullBleed(market: model.market) {
-        SceneCanvas(
-          market: model.market, plan: Self.plan, rate: model.pace, calm: model.calm || reduced,
-          freeze: paused != nil, clock: counter)
-      }
-      .id(start)
-      .ignoresSafeArea()
-      VStack(alignment: .trailing, spacing: 12) {
-        HStack {
-          Text("试营业").font(.headline)
-          Spacer()
-          RoundAction(symbol: "xmark", title: "回到主页", size: 29, filled: true) {
-            model.preview = false
-          }
-          .keyboardShortcut(.escape, modifiers: [])
-        }
-        Picker("订单", selection: $last) {
-          Text("第一单").tag(false)
-          Text("最后一单").tag(true)
-        }.labelsHidden().pickerStyle(.segmented)
-          .onChange(of: last) { _, _ in replay() }
-        Picker("夹取节奏", selection: $model.pace) {
-          ForEach([4, 8, 12], id: \.self) { Text("\($0) 帧").tag($0) }
-        }.labelsHidden().pickerStyle(.segmented)
-          .onChange(of: model.pace) { _, _ in replay() }
-        TimelineView(.periodic(from: .now, by: 0.15)) { _ in
-          let finished = counter() >= end + (last ? 0 : 3) - 0.001
-          HStack {
-            Text("不计入统计").font(.caption).foregroundStyle(.secondary)
-            Spacer()
-            if !finished {
-              RoundAction(
-                symbol: paused == nil ? "pause.fill" : "play.fill",
-                title: paused == nil ? "暂停" : "继续", size: 33
-              ) {
-                if let paused {
-                  start += Date().timeIntervalSince(paused)
-                  self.paused = nil
-                } else {
-                  paused = Date()
-                }
-              }
-            }
-            RoundAction(symbol: "arrow.clockwise", title: "重播", size: 33, filled: true) { replay() }
-          }
-        }
-      }
-      .frame(width: 221).padding(18).glassBox(radius: 26)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-      .padding(.trailing, 38)
-    }.ignoresSafeArea()
-  }
-
-  private func replay() {
-    paused = nil
-    start = Date()
   }
 }

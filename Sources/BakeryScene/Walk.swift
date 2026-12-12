@@ -21,7 +21,7 @@ struct Walk {
     let feet: [Foot]
     let rise: Double
     let lean: Double
-    let arms: Int
+    let swing: Double
   }
 
   let from: Mark
@@ -92,9 +92,12 @@ struct Walk {
     feet[support] = Foot(ground: contact)
     let sway = sin(.pi * raw)
     let softness = calm ? 0.2 : 1.0
+    // Arms counterbalance the advancing foot. Ease to rest at both ends.
+    let transition = min(ease(raw), ease(Double(steps + 1) - raw))
+    let swing = -cos(.pi * (raw - 0.075)) * transition * softness
     let buoyancy = (1 - cos(2 * .pi * raw)) * 3.3 * mark.scale
     return Sample(
-      mark: mark, feet: feet, rise: buoyancy * softness, lean: sway * roll * softness, arms: moving)
+      mark: mark, feet: feet, rise: buoyancy * softness, lean: sway * roll * softness, swing: swing)
   }
 }
 
@@ -115,7 +118,7 @@ struct Visit {
   var depart: Double { order.delivery + 0.52 }
   var gone: Double { depart + exit.duration }
 
-  init(plan: MarketPlan, index: Int, market: Market) {
+  init(plan: MarketPlan, index: Int, market: Market, trial: Bool = false) {
     let item = plan.orders[index]
     self.order = item
     self.index = index
@@ -150,24 +153,29 @@ struct Visit {
     entrance = Walk(who, from: start, to: line)
     approach = Walk(who, from: line, to: checkout, pace: 0.88)
     exit = Walk(who, from: checkout, to: end, pace: 1.06)
-    let previous = index == 0 ? 0 : plan.orders[index - 1].delivery
-    let gap = item.delivery - previous
-    let kind = item.items.first?.rawValue ?? 0
-    let variety = (index * 13 + who.rawValue * 5 + kind * 7) % 17
-    // Vary when a customer comes to browse, not whether they survive a phase boundary.
-    // No one can be waiting past closing. Keep the last shopper alone for the finale.
-    let queues =
-      index > 0 && index + 1 < plan.orders.count && gap <= 60 && (index == 1 || variety < 5)
-    let waiting = item.start - 5.5 - Double(variety % 8)
-    let near = max(previous + 0.85, min(waiting, item.start - 0.35 - approach.duration))
-    stepUp = near
-    let arrival =
-      index == 0
-      ? -1.65
-      : queues
-        ? previous - 12.0 - Double(variety % 5)
-        : near - entrance.duration - (6 + Double(variety))
-    entry = min(arrival, near - entrance.duration - 0.1)
+    if trial {
+      stepUp = item.start - 0.75 - approach.duration
+      entry = stepUp - 1.0 - entrance.duration
+    } else {
+      let previous = index == 0 ? 0 : plan.orders[index - 1].delivery
+      let gap = item.delivery - previous
+      let kind = item.items.first?.rawValue ?? 0
+      let variety = (index * 13 + who.rawValue * 5 + kind * 7) % 17
+      // Vary when a customer comes to browse, not whether they survive a phase boundary.
+      // No one can be waiting past closing. Keep the last shopper alone for the finale.
+      let queues =
+        index > 0 && index + 1 < plan.orders.count && gap <= 60 && (index == 1 || variety < 5)
+      let waiting = item.start - 5.5 - Double(variety % 8)
+      let near = max(previous + 0.85, min(waiting, item.start - 0.35 - approach.duration))
+      stepUp = near
+      let arrival =
+        index == 0
+        ? -1.65
+        : queues
+          ? previous - 12.0 - Double(variety % 5)
+          : near - entrance.duration - (6 + Double(variety))
+      entry = min(arrival, near - entrance.duration - 0.1)
+    }
   }
 
   func leg(at t: Double) -> Leg? {
