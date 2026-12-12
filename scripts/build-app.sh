@@ -15,6 +15,10 @@ elif [[ "$#" != 0 ]]; then
 fi
 art=Sources/BakeryScene/Resources/Art
 target="dist/$name.app"
+if [[ -L dist ]]; then
+    echo "The output directory must not be a link." >&2
+    exit 1
+fi
 if [[ -e "$target" || -L "$target" ]]; then
     existing=$(/usr/bin/plutil -extract CFBundleIdentifier raw "$target/Contents/Info.plist" 2>/dev/null || :)
     if [[ "$existing" != "$identifier" || -L "$target" ]]; then
@@ -34,6 +38,12 @@ contents="$app/Contents"
 icons="$tmp/AppIcon.iconset"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$icons"
 /usr/bin/ditto --norsrc --noextattr "$bin/TinyShift" "$contents/MacOS/TinyShift"
+# Only the staged executable is changed. The compiler output keeps its debug
+# symbols for local diagnostics. Fail closed if a build-machine path remains.
+if [[ "$configuration" == release ]]; then
+    xcrun strip -S "$contents/MacOS/TinyShift"
+    /bin/bash scripts/check-binary.sh "$contents/MacOS/TinyShift"
+fi
 cp -X Packaging/Info.plist "$contents/Info.plist"
 if [[ "$configuration" == debug ]]; then
     /usr/bin/plutil -replace CFBundleIdentifier -string "$identifier" "$contents/Info.plist"
@@ -41,16 +51,15 @@ if [[ "$configuration" == debug ]]; then
     /usr/bin/plutil -replace CFBundleName -string "$name" "$contents/Info.plist"
 fi
 /usr/bin/plutil -lint "$contents/Info.plist"
-mkdir -p "$contents/Resources/Art"
-for source in "$art"/*.png "$art/Frames.json"; do
-    # The first full-body walk sheet stays in the repository as an art reference.
-    if [[ "$source" == "$art/Visitors.png" ]]; then continue; fi
-    cp -X "$source" "$contents/Resources/Art/"
-done
-mkdir -p "$contents/Resources/Sound"
-for source in Sources/BakeryScene/Resources/Sound/*.{wav,m4a}; do
-    cp -X "$source" "$contents/Resources/Sound/"
-done
+mkdir -p "$contents/Resources/Art" "$contents/Resources/Sound"
+# Never sweep arbitrary files from the working directory into a shareable app.
+resources=Sources/BakeryScene/Resources
+while IFS= read -r relative; do
+    [[ "$relative" =~ ^(Art/([a-zA-Z0-9]+\.png|Frames\.json)|Sound/[a-zA-Z0-9]+\.(wav|m4a))$ ]]
+    source="$resources/$relative"
+    [[ -f "$source" && ! -L "$source" && ! -L "$resources" && ! -L "$(dirname "$source")" ]]
+    cp -X "$source" "$contents/Resources/$relative"
+done < Packaging/Assets.txt
 for size in 16 32 128 256 512; do
     /usr/bin/sips -z "$size" "$size" "$art/AppIcon.png" --out "$icons/icon_${size}x${size}.png" >/dev/null
     twice=$((size*2))

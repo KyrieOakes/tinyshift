@@ -30,7 +30,7 @@ import UserNotifications
   static func openingRequest(for day: Date) -> UNNotificationRequest {
     let content = UNMutableNotificationContent()
     content.title = "小柏在面包房等你"
-    content.body = "还有好多面包没卖呢。该学习啦，一起来开张吧！"
+    content.body = "面包房开门啦，来和小柏打个招呼吧。"
     return UNNotificationRequest(identifier: openingKey(on: day), content: content, trigger: nil)
   }
 
@@ -41,11 +41,10 @@ import UserNotifications
     // onscreen for most or all of a short session.
     guard let due = session.deadline, due > now else { return nil }
     let content = UNMutableNotificationContent()
-    content.title = session.mode == .focus ? "面包卖完啦！" : "休息结束啦"
-    content.body =
-      session.mode == .focus
-      ? "番茄和小柏卖出了 \(session.plan?.total ?? 0) 个面包。点这里回到面包房。"
-      : "点这里回到面包房，下一步由你决定。"
+    // Notification previews can appear on a locked screen or a shared display.
+    // Keep the mode, elapsed minutes and sales exclusively in the app.
+    content.title = "这一轮结束啦"
+    content.body = "番茄和小柏在等你，点这里回到面包房。"
     if sound { content.sound = .default }
     let trigger = UNTimeIntervalNotificationTrigger(
       timeInterval: due.timeIntervalSince(now), repeats: false)
