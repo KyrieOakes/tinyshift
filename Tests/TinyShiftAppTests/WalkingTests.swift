@@ -88,3 +88,39 @@ final class WalkingTests: XCTestCase {
     }
   }
 }
+
+extension WalkingTests {
+  func testCustomersOnlyLookUpAfterBothFeetStop() throws {
+    for market in Market.allCases {
+      for guest in Guest.allCases {
+        let visit = TrialClip(market: market, last: true, guest: guest).visit
+        for rate in [4.0, 12.0] {
+          for calm in [true, false] {
+            var sawGreeting = false
+            var lookedUpAtShop = false
+            var lookedAtBag = false
+            var lookedAhead = false
+            for time in stride(from: visit.entry, to: visit.gone, by: 1 / rate) {
+              let leg = try XCTUnwrap(visit.leg(at: time))
+              let gaze = visit.gaze(during: leg, at: time, calm: calm)
+              if time < visit.atCounter || time >= visit.depart {
+                XCTAssertTrue(gaze == .path || gaze == .forward)
+              }
+              if time >= visit.atCounter && time < visit.order.start {
+                if gaze == .greeting { sawGreeting = true }
+                if gaze == .seller { lookedUpAtShop = true }
+              }
+              if time >= visit.depart {
+                if gaze == .path { lookedAtBag = true }
+                if gaze == .forward { lookedAhead = true }
+              }
+            }
+            XCTAssertTrue(sawGreeting && lookedUpAtShop)
+            XCTAssertTrue(lookedAhead)
+            XCTAssertEqual(lookedAtBag, !calm)
+          }
+        }
+      }
+    }
+  }
+}

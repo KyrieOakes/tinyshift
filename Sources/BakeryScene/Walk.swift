@@ -178,6 +178,32 @@ struct Visit {
     }
   }
 
+  /// The head is independent of the foot cycle. Only a customer standing at
+  /// the counter looks up. On departure the customer checks the bag, then
+  /// looks forward again, without ever tipping the muzzle skyward while walking.
+  enum Gaze { case path, forward, greeting, seller }
+
+  func gaze(during leg: Leg, at t: Double, calm: Bool = false) -> Gaze {
+    switch leg {
+    case .entering:
+      let f = (t - entry) / entrance.duration
+      if !calm && (0.49..<0.75).contains(f) { return .path }
+      return .forward
+    case .browsing:
+      let phase = (t - atLine + Double(order.guest.rawValue) * 0.67).truncatingRemainder(
+        dividingBy: 7.65)
+      return !calm && (2.1..<4.5).contains(phase) && stepUp - t > 0.36 ? .path : .forward
+    case .steppingUp:
+      return .forward
+    case .counter:
+      return t < atCounter + 0.34 ? .greeting : .seller
+    case .carrying:
+      if t < depart - 0.27 { return .seller }
+      if !calm && t > depart + 0.25 && t < depart + 1.5 { return .path }
+      return .forward
+    }
+  }
+
   func leg(at t: Double) -> Leg? {
     guard t >= entry && t < gone else { return nil }
     if t < atLine { return .entering }

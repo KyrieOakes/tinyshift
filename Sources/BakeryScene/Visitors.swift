@@ -11,32 +11,30 @@ extension MarketScene {
       guard let leg = visit.leg(at: t) else { continue }
       if leg == .entering || leg == .browsing || leg == .steppingUp { atFlowers = true }
       let guest = visit.order.guest
+      let gaze = visit.gaze(during: leg, at: t, calm: reducedMotion)
       switch leg {
       case .entering:
-        walk(guest, visit.entrance.sample(t - visit.entry, calm: reducedMotion))
+        walk(guest, visit.entrance.sample(t - visit.entry, calm: reducedMotion), gaze: gaze)
       case .browsing:
         let elapsed = t - visit.atLine
-        let curious =
-          !reducedMotion && elapsed > 1
-          && (elapsed + Double(guest.rawValue) * 3).truncatingRemainder(dividingBy: 8.5) < 1.5
-        let mark = visit.entrance.to
-        if curious {
-          stand(guest, mark, pose: .receiving)
-        } else {
-          let motion = reducedMotion ? 0 : sin(elapsed * 1.45)
-          let still = Walk.Sample(
-            mark: mark, feet: visit.entrance.sample(visit.entrance.duration).feet,
-            rise: motion * 1.5, lean: motion * 0.011, swing: motion * 0.09)
-          walk(guest, still)
-        }
+        let motion = reducedMotion ? 0 : sin(elapsed * 1.45)
+        let still = Walk.Sample(
+          mark: visit.entrance.to,
+          feet: visit.entrance.sample(visit.entrance.duration).feet,
+          rise: motion * 1.5, lean: motion * 0.011, swing: motion * 0.12)
+        walk(guest, still, gaze: gaze)
       case .steppingUp:
-        walk(guest, visit.approach.sample(t - visit.stepUp, calm: reducedMotion))
+        walk(guest, visit.approach.sample(t - visit.stepUp, calm: reducedMotion), gaze: gaze)
       case .counter:
-        checkout(visit, frame)
+        if gaze == .greeting {
+          walk(guest, visit.approach.sample(visit.approach.duration), gaze: gaze)
+        } else {
+          checkout(visit, frame)
+        }
       case .carrying:
         walk(
           guest, visit.exit.sample(t - visit.depart, calm: reducedMotion), carrying: true,
-          lookingUp: t < visit.depart - 0.18)
+          gaze: gaze)
       }
     }
     // A small holdout cut from the original plate puts the path behind the fountain and planters.
@@ -125,7 +123,7 @@ extension MarketScene {
   }
 
   private func walk(
-    _ guest: Guest, _ step: Walk.Sample, carrying: Bool = false, lookingUp: Bool = false,
+    _ guest: Guest, _ step: Walk.Sample, carrying: Bool = false, gaze: Visit.Gaze = .forward,
     gesture: Int? = nil
   ) {
     let first = guest.rawValue * 3
@@ -156,12 +154,13 @@ extension MarketScene {
         art.get("Greetings", first + gesture), center, scale: size * bodyScale,
         angle: step.lean, warm: true)
     } else if carrying {
+      let sheet = gaze == .seller ? "WalkTops" : gaze == .path ? "StreetGaze" : "Glance"
       stamp(
-        art.get(lookingUp ? "WalkTops" : "StreetGaze", first + 2), center,
-        scale: size * (lookingUp ? bodyScale : self.levelScale(guest)), angle: step.lean,
-        warm: true)
+        art.get(sheet, first + 2), center,
+        scale: size * (gaze == .seller ? bodyScale : self.levelScale(guest)),
+        angle: step.lean, warm: true)
     } else {
-      stride(guest, step, center)
+      stride(guest, step, center, gaze: gaze)
     }
   }
 
@@ -175,8 +174,8 @@ extension MarketScene {
   }
 
   /// Both shoulders and the hips are measured on the individual animal.
-  /// Use one stable head throughout the walk, with the far arm behind the body.
-  private func stride(_ guest: Guest, _ step: Walk.Sample, _ center: Point) {
+  /// The far arm stays behind the body as the head changes direction.
+  private func stride(_ guest: Guest, _ step: Walk.Sample, _ center: Point, gaze: Visit.Gaze) {
     let first = guest.rawValue * 3
     let unit = step.mark.scale
     let arm: Double
@@ -197,9 +196,11 @@ extension MarketScene {
     stamp(
       art.get("Puppets", first + 1), socket(-shoulder.x * 1.14),
       scale: arm * unit * 0.93, angle: 0.15 - swing + step.lean, warm: true)
-    let blink = (time + Double(first) * 0.83).truncatingRemainder(dividingBy: 4.5) < 0.18
+    let blink =
+      gaze != .greeting && (time + Double(first) * 0.83).truncatingRemainder(dividingBy: 4.5) < 0.18
+    let sheet = blink || gaze == .path ? "StreetGaze" : "Glance"
     stamp(
-      art.get("StreetGaze", first + (blink ? 1 : 0)), center,
+      art.get(sheet, first + (blink || gaze == .greeting ? 1 : 0)), center,
       scale: levelScale(guest) * unit, angle: step.lean, warm: true)
     stamp(
       art.get("Puppets", first + 1), socket(shoulder.x), scale: arm * unit,
