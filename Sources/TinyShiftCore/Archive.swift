@@ -1,10 +1,26 @@
+import Darwin
 import Foundation
 
 /// The in-progress round and history share one atomic save, so a restart won't double-credit a shift.
 public struct Archive: Codable, Equatable, Sendable {
+  private let schemaVersion: Int
   public private(set) var active: Session?
   public private(set) var records = [ShiftRecord]()
-  public init() {}
+  public init() { schemaVersion = 1 }
+
+  public init(from decoder: Decoder) throws {
+    let fields = try decoder.container(keyedBy: CodingKeys.self)
+    // Unversioned development saves have the same fields as schema 1.
+    schemaVersion =
+      fields.contains(.schemaVersion)
+      ? try fields.decode(Int.self, forKey: .schemaVersion) : 1
+    guard schemaVersion == 1 else { throw CocoaError(.fileReadUnsupportedScheme) }
+    active = try fields.decodeIfPresent(Session.self, forKey: .active)
+    records = try fields.decode([ShiftRecord].self, forKey: .records)
+    guard active?.safeToRestore != false, Set(records.map(\.id)).count == records.count else {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+  }
 
   public mutating func store(_ session: Session?) {
     active = session
@@ -27,27 +43,83 @@ public struct ArchiveStore: Sendable {
   public let url: URL
   public init(url: URL) { self.url = url }
 
+  // Resolve the private application folder once. Do not follow links or change
+  // permissions on Application Support, the home directory or a shared parent.
+  private func openDirectory(create: Bool) throws -> Int32? {
+    let folder = url.deletingLastPathComponent()
+    if create {
+      try FileManager.default.createDirectory(
+        at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
+      if mkdir(folder.path, 0o700) != 0 && errno != EEXIST {
+        throw CocoaError(.fileWriteNoPermission)
+      }
+    }
+    let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+    if fd < 0 && !create && errno == ENOENT { return nil }
+    var info = stat()
+    guard fd >= 0, fstat(fd, &info) == 0, info.st_uid == geteuid(),
+      info.st_mode & 0o077 == 0
+        || (folder.lastPathComponent == "TinyShift" && fchmod(fd, info.st_mode & 0o700) == 0)
+    else {
+      if fd >= 0 { close(fd) }
+      throw CocoaError(.fileReadNoPermission)
+    }
+    return fd
+  }
+
   public func read() throws -> Archive {
-    guard FileManager.default.fileExists(atPath: url.path) else { return Archive() }
-    return try JSONDecoder().decode(Archive.self, from: Data(contentsOf: url))
+    guard let directory = try openDirectory(create: false) else { return Archive() }
+    defer { close(directory) }
+    return try read(in: directory)
+  }
+
+  private func read(in directory: Int32) throws -> Archive {
+    let fd = openat(
+      directory, url.lastPathComponent, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    if fd < 0 && errno == ENOENT { return Archive() }
+    guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+    let source = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    defer { try? source.close() }
+    var info = stat()
+    guard fstat(fd, &info) == 0, info.st_uid == geteuid(), info.st_nlink == 1,
+      info.st_mode & S_IFMT == S_IFREG,
+      info.st_mode & 0o077 == 0 || fchmod(fd, info.st_mode & 0o600) == 0
+    else { throw CocoaError(.fileReadNoPermission) }
+    return try JSONDecoder().decode(Archive.self, from: source.readToEnd() ?? Data())
+  }
+
+  private func replace(with data: Data, in directory: Int32) throws {
+    let name = ".save-" + UUID().uuidString
+    let fd = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+    guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+    defer { unlinkat(directory, name, 0) }
+    let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    try file.write(contentsOf: data)
+    try file.synchronize()
+    try file.close()
+    guard renameat(directory, name, directory, url.lastPathComponent) == 0 else {
+      throw CocoaError(.fileWriteUnknown)
+    }
   }
 
   /// Cooperating app instances must not restore a cleared history on their next save.
   public func write(_ archive: Archive, replacing expected: Archive? = nil) throws {
-    try FileManager.default.createDirectory(
-      at: url.deletingLastPathComponent(),
-      withIntermediateDirectories: true)
+    guard let directory = try openDirectory(create: true) else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    defer { close(directory) }
     let data = try JSONEncoder().encode(archive)
     var coordinationError: NSError?
     var result: Result<Void, Error>?
     NSFileCoordinator().coordinate(
       writingItemAt: url, options: .forReplacing, error: &coordinationError
-    ) { file in
+    ) { _ in
       result = Result {
-        if let expected, try ArchiveStore(url: file).read() != expected {
+        let current = try read(in: directory)
+        if let expected, current != expected {
           throw CocoaError(.fileWriteFileExists)
         }
-        try data.write(to: file, options: .atomic)
+        try replace(with: data, in: directory)
       }
     }
     if let coordinationError { throw coordinationError }

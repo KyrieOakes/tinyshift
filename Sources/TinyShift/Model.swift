@@ -396,10 +396,20 @@ final class Model: ObservableObject {
     bellTimer = timer
   }
 
-  func save() {
-    guard diskReadable, store != nil, archive != lastSaved else { return }
-    do { try persist(archive) } catch {
-      storageIssue = "保存失败，记录暂时保留在本次运行中。请检查记录文件是否已更改，以及可用空间和文件权限。"
+  @discardableResult
+  func save(reportIssue: Bool = true) -> Bool {
+    guard let store, archive != lastSaved else { return true }
+    do {
+      // Retry a transient first-read failure on exit only if the on-disk
+      // baseline is now known and unchanged. persist checks again under coordination.
+      if !diskReadable, !reportIssue, try store.read() == lastSaved { diskReadable = true }
+      try persist(archive)
+      return true
+    } catch {
+      if reportIssue && diskReadable {
+        storageIssue = "保存失败，记录暂时保留在本次运行中。请检查记录文件是否已更改，以及可用空间和文件权限。"
+      }
+      return false
     }
   }
 

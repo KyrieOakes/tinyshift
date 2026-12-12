@@ -38,6 +38,32 @@ public struct Session: Equatable, Codable, Identifiable, Sendable {
   public var isOvertime: Bool { mode == .focus && reachedTarget && ended == nil }
   public var paused: Bool { ended == nil && runningSince == nil }
   public var isRunning: Bool { runningSince != nil }
+  /// A structurally decodable but inconsistent plan must never reach the renderer.
+  var safeToRestore: Bool {
+    let validDates = Date.distantPast...Date.distantFuture
+    guard (60...7200).contains(duration), duration.truncatingRemainder(dividingBy: 60) == 0,
+      [started, runningSince, targetReachedAt, ended].compactMap({ $0 }).allSatisfy(
+        validDates.contains),
+      segments.allSatisfy({
+        $0.duration >= 0 && validDates.contains($0.start) && validDates.contains($0.end)
+      })
+    else { return false }
+    if mode == .rest { return plan == nil }
+    guard let plan, plan.duration == duration, plan.stock.count == Loaf.allCases.count,
+      plan.stock.allSatisfy({ (0...120).contains($0) }), plan.total * 60 == Int(duration),
+      (1...plan.total).contains(plan.orders.count)
+    else { return false }
+    var remaining = plan.stock
+    var last = 0.0
+    for order in plan.orders {
+      guard (1...2).contains(order.items.count), order.delivery > last, order.delivery <= duration
+      else { return false }
+      for item in order.items { remaining[item.rawValue] -= 1 }
+      last = order.delivery
+    }
+    return last == duration && remaining.allSatisfy { $0 == 0 }
+  }
+
   public var credited: Double { segments.reduce(0) { $0 + $1.duration } }
   public var deadline: Date? {
     guard !reachedTarget else { return nil }

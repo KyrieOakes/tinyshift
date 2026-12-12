@@ -82,6 +82,86 @@ final class SessionTests: XCTestCase {
     XCTAssertThrowsError(try store.read())
   }
 
+  func testPrivateSaveAndUnknownSchemas() throws {
+    let fm = FileManager.default
+    let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: folder) }
+    let store = ArchiveStore(url: folder.appendingPathComponent("history.json"))
+    func permissions(_ path: URL) throws -> Int {
+      let attributes = try fm.attributesOfItem(atPath: path.path)
+      return try XCTUnwrap(attributes[.posixPermissions] as? NSNumber).intValue
+    }
+    var archive = Archive()
+    try store.write(archive)
+    archive.store(make())
+    try store.write(archive, replacing: Archive())
+    XCTAssertEqual(try permissions(folder), 0o700)
+    XCTAssertEqual(try permissions(store.url), 0o600)
+    XCTAssertEqual(try fm.contentsOfDirectory(atPath: folder.path), ["history.json"])
+    let data = try Data(contentsOf: store.url)
+    var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    XCTAssertEqual(object.removeValue(forKey: "schemaVersion") as? Int, 1)
+    try JSONSerialization.data(withJSONObject: object).write(to: store.url)
+    XCTAssertEqual(try store.read(), archive)
+    for version: Any in [2, 0, "1", NSNull()] {
+      object["schemaVersion"] = version
+      let invalid = try JSONSerialization.data(withJSONObject: object)
+      try invalid.write(to: store.url)
+      XCTAssertThrowsError(try store.read())
+      XCTAssertThrowsError(try store.write(Archive()))
+      XCTAssertEqual(try Data(contentsOf: store.url), invalid)
+    }
+  }
+
+  func testRefuseLinksWithoutChangingTheirTargets() throws {
+    let fm = FileManager.default
+    let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: folder) }
+    let original = ArchiveStore(url: folder.appendingPathComponent("original.json"))
+    try original.write(Archive())
+    let saved = try Data(contentsOf: original.url)
+    let file = ArchiveStore(url: folder.appendingPathComponent("copy.json"))
+    let linked = folder.appendingPathComponent("folder")
+    try fm.createSymbolicLink(at: linked, withDestinationURL: folder)
+    try fm.createSymbolicLink(at: file.url, withDestinationURL: original.url)
+    let directory = ArchiveStore(url: linked.appendingPathComponent("original.json"))
+    for unsafe in [file, directory] {
+      XCTAssertThrowsError(try unsafe.read())
+      XCTAssertThrowsError(try unsafe.write(Archive()))
+    }
+    try fm.removeItem(at: file.url)
+    try fm.linkItem(at: original.url, to: file.url)
+    XCTAssertThrowsError(try file.read())
+    XCTAssertThrowsError(try file.write(Archive()))
+    XCTAssertEqual(try Data(contentsOf: original.url), saved)
+  }
+
+  func testFirstLaunchWithoutSupportFolderAndInvalidBaskets() throws {
+    let fm = FileManager.default
+    let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: home) }
+    let store = ArchiveStore(
+      url: home.appendingPathComponent("Library/Application Support/TinyShift/history.json"))
+    var archive = try store.read()
+    archive.store(make(.focus, 40))
+    try store.write(archive, replacing: Archive())
+    XCTAssertEqual(try store.read(), archive)
+    let saved = try Data(contentsOf: store.url)
+    var json = try XCTUnwrap(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+    var active = try XCTUnwrap(json["active"] as? [String: Any])
+    var plan = try XCTUnwrap(active["plan"] as? [String: Any])
+    for stock in [[], [0, 0, 40], [Int.max, 0, 0]] {
+      plan["stock"] = stock
+      active["plan"] = plan
+      json["active"] = active
+      let corrupt = try JSONSerialization.data(withJSONObject: json)
+      try corrupt.write(to: store.url)
+      XCTAssertThrowsError(try store.read())
+      XCTAssertThrowsError(try store.write(Archive()))
+      XCTAssertEqual(try Data(contentsOf: store.url), corrupt)
+    }
+  }
+
   func testPracticeWeekAndRestExclusion() {
     var archive = Archive()
     var completed = make(.focus, 40)

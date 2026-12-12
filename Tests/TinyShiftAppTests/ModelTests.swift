@@ -338,7 +338,83 @@ final class ModelTests: XCTestCase {
     app.tick()
     app.confirmCompletion()
     XCTAssertEqual(app.records.count, 1)
+    XCTAssertFalse(app.save(reportIssue: false))
     XCTAssertEqual(try Data(contentsOf: day.store.url), bytes)
+  }
+
+  @MainActor func testExitCanRetryWithoutLosingCurrentOrExternalData() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    let app = day.create()
+    app.start(.focus)
+    let original = try Data(contentsOf: day.store.url)
+    let blocked = Data("unreadable".utf8)
+    try blocked.write(to: day.store.url)
+    day.advance(30)
+    app.togglePause()
+    XCTAssertNotNil(app.storageIssue)
+    app.storageIssue = nil
+    XCTAssertFalse(app.save(reportIssue: false))
+    XCTAssertNil(app.storageIssue)
+    XCTAssertEqual(try Data(contentsOf: day.store.url), blocked)
+    try original.write(to: day.store.url)
+    XCTAssertTrue(app.save(reportIssue: false))
+    XCTAssertEqual(try day.store.read().active, app.session)
+    XCTAssertEqual(try day.store.read().active?.credited, 30)
+  }
+
+  @MainActor func testExitCanRetryAnInitiallyUnreadableEmptyArchive() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    try day.store.write(Archive())
+    let empty = try Data(contentsOf: day.store.url)
+    try Data("invalid".utf8).write(to: day.store.url)
+    let app = day.create()
+    app.start(.focus)
+    XCTAssertFalse(app.save(reportIssue: false))
+    var different = Archive()
+    different.store(Session(mode: .rest, market: .spring, minutes: 5, now: day.date, seed: 1))
+    try JSONEncoder().encode(different).write(to: day.store.url)
+    XCTAssertFalse(app.save(reportIssue: false))
+    XCTAssertEqual(try day.store.read(), different)
+    try empty.write(to: day.store.url)
+    XCTAssertTrue(app.save(reportIssue: false))
+    XCTAssertEqual(try day.store.read().active, app.session)
+  }
+
+  @MainActor func testUpdateKeepsSalesSettingsAndPausedOrderAcrossTwoRestarts() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    day.date = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: day.date)!
+    let first = day.create()
+    first.focusMinutes = 45
+    first.start(.focus)
+    day.advance(45 * 60)
+    first.tick()
+    first.confirmCompletion()
+    first.market = .evening
+    first.focusMinutes = 35
+    first.mix.effects = false
+    first.start(.focus)
+    day.advance(30)
+    first.togglePause()
+    let paused = try XCTUnwrap(first.session)
+    let scene = try XCTUnwrap(paused.plan?.snapshot(at: 30))
+    XCTAssertTrue(first.save(reportIssue: false))
+    for _ in 1...2 {
+      day.advance(120)
+      let reopened = day.create()
+      reopened.restore()
+      XCTAssertEqual(reopened.session, paused)
+      XCTAssertTrue(reopened.session?.paused == true)
+      XCTAssertEqual(reopened.secondsLeft, 34 * 60 + 30)
+      XCTAssertEqual(reopened.session?.plan?.snapshot(at: reopened.elapsed), scene)
+      XCTAssertEqual(reopened.focusMinutes, 35)
+      XCTAssertEqual(reopened.market, .evening)
+      XCTAssertFalse(reopened.mix.effects)
+      XCTAssertEqual(reopened.todayLoaves, 45)
+      XCTAssertEqual(reopened.records.filter(\.completed).count, 1)
+    }
   }
 
   @MainActor func testFinishedRoundSurvivesRelaunchUntilAcknowledged() async throws {

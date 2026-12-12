@@ -103,10 +103,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     return true
   }
 
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    while !model.save(reportIssue: false) {
+      reveal()
+      let alert = NSAlert()
+      alert.messageText = "还有记录没有保存"
+      alert.informativeText = "原记录已保留。请检查可用空间、文件权限和其他正在运行的副本。取消退出可以保留本次进度。"
+      alert.addButton(withTitle: "取消退出")
+      alert.addButton(withTitle: "重试保存")
+      alert.addButton(withTitle: "放弃未保存的进度并退出").hasDestructiveAction = true
+      switch alert.runModal() {
+      case .alertSecondButtonReturn: continue
+      case .alertThirdButtonReturn: return .terminateNow
+      default: return .terminateCancel
+      }
+    }
+    return .terminateNow
+  }
+
   func applicationWillTerminate(_ notification: Notification) {
     model.audio.stop()
     model.stopOpeningChecks()
-    model.save()
     NotificationCenter.default.removeObserver(self)
     NSWorkspace.shared.notificationCenter.removeObserver(self)
   }
