@@ -2,8 +2,8 @@ import AppKit
 import TinyShiftCore
 import UserNotifications
 
-/// No permission dialog at launch or during the sample. A real session schedules
-/// a system alert so that completion does not depend on SpriteKit drawing a frame.
+/// Completion is scheduled with macOS when a real timer starts. Opening nudges
+/// are delivered immediately, only while the app is running and still eligible.
 @MainActor final class Reminder: NSObject, UNUserNotificationCenterDelegate {
   private let center: UNUserNotificationCenter?
   private var ticket: UUID?
@@ -25,6 +25,32 @@ import UserNotifications
       ? UNUserNotificationCenter.current() : nil
     super.init()
     center?.delegate = self
+  }
+
+  static func openingRequest(for day: Date) -> UNNotificationRequest {
+    let content = UNMutableNotificationContent()
+    content.title = "小柏在面包房等你"
+    content.body = "还有好多面包没卖呢。该学习啦，一起来开张吧！"
+    return UNNotificationRequest(identifier: openingKey(on: day), content: content, trigger: nil)
+  }
+
+  static func completionRequest(for session: Session, now: Date, sound: Bool)
+    -> UNNotificationRequest?
+  {
+    // Recompute after the asynchronous permission prompt. It may have stayed
+    // onscreen for most or all of a short session.
+    guard let due = session.deadline, due > now else { return nil }
+    let content = UNMutableNotificationContent()
+    content.title = session.mode == .focus ? "面包卖完啦！" : "休息结束啦"
+    content.body =
+      session.mode == .focus
+      ? "番茄和小柏卖出了 \(session.plan?.total ?? 0) 个面包。点这里回到面包房。"
+      : "点这里回到面包房，下一步由你决定。"
+    if sound { content.sound = .default }
+    let trigger = UNTimeIntervalNotificationTrigger(
+      timeInterval: due.timeIntervalSince(now), repeats: false)
+    return UNNotificationRequest(
+      identifier: session.id.uuidString, content: content, trigger: trigger)
   }
 
   func clearOpening() {
@@ -53,10 +79,7 @@ import UserNotifications
       guard openingTicket == serial else { return }
       authorization = settings.authorizationStatus
       guard authorization == .authorized || authorization == .provisional else { return }
-      let content = UNMutableNotificationContent()
-      content.title = "小柏在面包房等你"
-      content.body = "还有好多面包没卖呢。该学习啦，一起来开张吧！"
-      let note = UNNotificationRequest(identifier: key, content: content, trigger: nil)
+      let note = Self.openingRequest(for: day)
       try? await center.add(note)
       if lastOpening != key {
         center.removePendingNotificationRequests(withIdentifiers: [key])
@@ -79,7 +102,7 @@ import UserNotifications
   }
 
   func arm(_ session: Session, notify: Bool, play: Bool, clock: SessionClock) {
-    guard let due = session.deadline else { return }
+    guard session.isRunning else { return }
     let serial = UUID()
     ticket = serial
     scheduled = session.id.uuidString
@@ -92,6 +115,7 @@ import UserNotifications
     }
     Task {
       var settings = await center.notificationSettings()
+      guard ticket == serial else { return }
       if settings.authorizationStatus == .notDetermined {
         _ = try? await center.requestAuthorization(options: [.alert, .sound])
         settings = await center.notificationSettings()
@@ -99,19 +123,10 @@ import UserNotifications
       guard ticket == serial else { return }
       authorization = settings.authorizationStatus
       guard authorization == .authorized || authorization == .provisional else { return }
-      let interval = due.timeIntervalSince(clock.now)
-      guard interval > 0 else { return }
-      let content = UNMutableNotificationContent()
-      content.title = session.mode == .focus ? "面包卖完啦！" : "休息结束啦"
-      content.body =
-        session.mode == .focus
-        ? "番茄和小柏卖出了 \(session.plan?.total ?? 0) 个面包。点这里回到面包房。"
-        : "点这里回到面包房，下一步由你决定。"
       let soundEnabled = play && settings.soundSetting == .enabled
-      if soundEnabled { content.sound = .default }
-      let key = session.id.uuidString
-      let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
-      let request = UNNotificationRequest(identifier: key, content: content, trigger: trigger)
+      guard let request = Self.completionRequest(for: session, now: clock.now, sound: soundEnabled)
+      else { return }
+      let key = request.identifier
       do {
         try await center.add(request)
         if ticket == serial {
