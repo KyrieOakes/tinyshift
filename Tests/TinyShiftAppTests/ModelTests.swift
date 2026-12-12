@@ -122,7 +122,7 @@ final class ModelTests: XCTestCase {
     first.market = .evening
     first.focusMinutes = 1
     first.restMinutes = 20
-    first.pace = 12
+    first.pace = .normal
     first.start(.focus)
     let id = try XCTUnwrap(first.session?.id.uuidString)
     day.advance(53.81)
@@ -135,7 +135,7 @@ final class ModelTests: XCTestCase {
     XCTAssertEqual(restored.session, first.session)
     XCTAssertEqual(restored.focusMinutes, 1)
     XCTAssertEqual(restored.restMinutes, 20)
-    XCTAssertEqual(restored.pace, 12)
+    XCTAssertEqual(restored.pace, .normal)
     XCTAssertEqual(restored.market, .evening)
     XCTAssertEqual(restored.session?.plan?.snapshot(at: restored.elapsed), before)
     restored.handleNotification(id)
@@ -364,12 +364,17 @@ extension ModelTests {
   @MainActor func testOnlySupportedFrameRatesAreRestored() async {
     let day = TestDay()
     defer { day.clean() }
-    XCTAssertEqual(day.create().pace, 12)
-    day.defaults.set(8, forKey: "pace")
-    XCTAssertEqual(day.create().pace, 12)
-    day.create().pace = 4
-    XCTAssertEqual(day.create().pace, 4)
-    day.create().pace = 12
-    XCTAssertEqual(day.create().pace, 12)
+    XCTAssertEqual(PlaybackRate.allCases.map(\.rawValue), [4, 24])
+    XCTAssertEqual(day.create().pace, .normal)
+    for legacy in [8, 12, 0] {
+      day.defaults.set(legacy, forKey: "pace")
+      XCTAssertEqual(day.create().pace, .normal)
+    }
+    day.create().pace = .economy
+    XCTAssertEqual(day.create().pace, .economy)
+    XCTAssertEqual(day.create().pace.interval, 0.25)
+    day.create().pace = .normal
+    XCTAssertEqual(day.defaults.integer(forKey: "pace"), 24)
+    XCTAssertEqual(day.create().pace.interval, 1.0 / 24.0)
   }
 }

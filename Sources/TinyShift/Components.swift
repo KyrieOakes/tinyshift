@@ -210,11 +210,11 @@ struct PreferencesPanel: View {
 }
 
 struct PlaybackPicker: View {
-  @Binding var pace: Int
+  @Binding var pace: PlaybackRate
   var body: some View {
     Picker("动画帧率", selection: $pace) {
-      Text("低能耗 · 4 帧").tag(4)
-      Text("正常模式 · 12 帧").tag(12)
+      Text("低能耗 · \(PlaybackRate.economy.rawValue) 帧").tag(PlaybackRate.economy)
+      Text("正常模式 · \(PlaybackRate.normal.rawValue) 帧").tag(PlaybackRate.normal)
     }
     .pickerStyle(.segmented).labelsHidden()
   }

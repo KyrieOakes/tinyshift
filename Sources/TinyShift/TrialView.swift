@@ -59,7 +59,7 @@ struct TrialView: View {
         }.labelsHidden().pickerStyle(.segmented)
           .onChange(of: guest) { _, _ in replay() }
         PlaybackPicker(pace: $model.pace)
-        TimelineView(.animation(minimumInterval: 1 / Double(model.pace), paused: origin == nil)) {
+        TimelineView(.animation(minimumInterval: model.pace.interval, paused: origin == nil)) {
           _ in
           let current = playhead()
           VStack(spacing: 3) {
@@ -82,7 +82,7 @@ struct TrialView: View {
               RoundAction(symbol: "arrow.counterclockwise", title: "重新试营业", size: 32) { replay() }
               Spacer()
               RoundAction(symbol: "backward.frame.fill", title: "上一帧", size: 30) {
-                stop(at: playhead() - 1 / Double(model.pace))
+                stop(at: playhead() - model.pace.interval)
               }.keyboardShortcut(.leftArrow, modifiers: [])
               RoundAction(
                 symbol: origin == nil ? "play.fill" : "pause.fill",
@@ -95,7 +95,7 @@ struct TrialView: View {
                 }
               }.keyboardShortcut(.space, modifiers: [])
               RoundAction(symbol: "forward.frame.fill", title: "下一帧", size: 30) {
-                stop(at: playhead() + 1 / Double(model.pace))
+                stop(at: playhead() + model.pace.interval)
               }.keyboardShortcut(.rightArrow, modifiers: [])
               Spacer()
               RoundAction(symbol: "basket", title: "跳到夹取", size: 32) { play(from: clip.pick - 0.5) }

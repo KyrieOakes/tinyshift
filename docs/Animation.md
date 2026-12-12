@@ -8,7 +8,7 @@
 
 空格键暂停或继续，左右方向键逐帧移动，拖动滑块回看，篮子按钮跳到夹取前。
 
-帧率只有 4 和 12 两档。切换时检查承重脚、夹尖、托盘、袋沿和接袋时点。低帧率可以略过画面，程序仍会完整结算每次库存变动。试营业的单帧步进对应所选帧率。
+帧率只有 4 和 24 两档，默认正常模式 24 帧。切换时检查承重脚、夹尖、托盘、袋沿和接袋时点。低帧率可以略过画面，程序仍会完整结算每次库存变动。试营业的单帧步进对应所选帧率。
 
 ## 时间与画面的分工
 
@@ -63,7 +63,7 @@ swift run ScenePreview --market spring --trial minute --times 0,13,44,49.25,60,6
 swift run ScenePreview --minutes 40 --seed 71 --times 0,2399,2400 --output dist/proofs/live
 ```
 
-视频导出脚本需要开发机的 FFmpeg 支持 libx264。应用本身不需要 FFmpeg。脚本以每秒 12 帧导出无声的纯场景 MP4，省略 SwiftUI 计时与控制层，不覆盖已有文件。
+视频导出脚本需要开发机的 FFmpeg 支持 libx264。应用本身不需要 FFmpeg。脚本以每秒 24 帧导出无声的纯场景 MP4，省略 SwiftUI 计时与控制层，不覆盖已有文件。
 
 ```sh
 scripts/render-preview.sh spring first 0 dist/spring.mp4
@@ -72,4 +72,4 @@ scripts/render-preview.sh spring minute 1 dist/spring-minute.mp4
 scripts/render-preview.sh evening minute 3 dist/evening-minute.mp4
 ```
 
-`ScenePreview` 可加 `--reduced-motion` 检查减少动效的画面，或加 `--whole` 取样整个试营业片段。可用 `--frames` 指定连续画面数量，`--fps` 调整取样频率，`--rate` 设为 4 或 12 调整关键姿势的节奏。数据流模式 `--raw` 输出 BGRA 像素。批量帧和视频放在忽略的 `dist/`，原始概念图和代表性画面单独保留。
+`ScenePreview` 可加 `--reduced-motion` 检查减少动效的画面，或加 `--whole` 取样整个试营业片段。可用 `--frames` 指定连续画面数量，`--fps` 调整取样频率，`--rate` 设为 4 或 24 选择低能耗或正常模式。数据流模式 `--raw` 输出 BGRA 像素。批量帧和视频放在忽略的 `dist/`，原始概念图和代表性画面单独保留。

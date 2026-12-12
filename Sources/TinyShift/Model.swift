@@ -50,7 +50,7 @@ final class Model: ObservableObject {
   @Published var sound: Bool { didSet { defaults.set(sound, forKey: "sound") } }
   @Published var autoExpand: Bool { didSet { defaults.set(autoExpand, forKey: "autoExpand") } }
   @Published var calm: Bool { didSet { defaults.set(calm, forKey: "calm") } }
-  @Published var pace: Int { didSet { defaults.set(pace, forKey: "pace") } }
+  @Published var pace: PlaybackRate { didSet { defaults.set(pace.rawValue, forKey: "pace") } }
   @Published var preview = false
   @Published private(set) var session: Session?
   @Published private(set) var secondsLeft = 0
@@ -85,7 +85,8 @@ final class Model: ObservableObject {
     self.reminder = Reminder(enabled: allowSystemAlerts)
     defaults.register(defaults: [
       "focusMinutes": 40, "restMinutes": 10, "autoExpand": true,
-      "notify": true, "sound": true, "calm": false, "pace": 12, "openingReminders": true,
+      "notify": true, "sound": true, "calm": false, "pace": PlaybackRate.normal.rawValue,
+      "openingReminders": true,
     ])
     market = Market(rawValue: defaults.string(forKey: "market") ?? "") ?? .spring
     focusMinutes = min(120, max(1, defaults.integer(forKey: "focusMinutes")))
@@ -95,7 +96,7 @@ final class Model: ObservableObject {
     sound = defaults.bool(forKey: "sound")
     autoExpand = defaults.bool(forKey: "autoExpand")
     calm = defaults.bool(forKey: "calm")
-    pace = defaults.integer(forKey: "pace") == 4 ? 4 : 12
+    pace = PlaybackRate(stored: defaults.integer(forKey: "pace"))
     if let store {
       do { archive = try store.read() } catch {
         diskReadable = false

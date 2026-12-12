@@ -18,6 +18,6 @@ fi
 swift build --product ScenePreview
 bin=$(swift build --show-bin-path)
 mkdir -p "$(dirname "$4")"
-"$bin/ScenePreview" --market "$1" --trial "$2" --guest "$3" --whole --raw --fps 12 --rate 12 |
-    ffmpeg -v error -n -f rawvideo -pixel_format bgra -video_size 1586x992 -framerate 12 -i - \
+"$bin/ScenePreview" --market "$1" --trial "$2" --guest "$3" --whole --raw --fps 24 --rate 24 |
+    ffmpeg -v error -n -f rawvideo -pixel_format bgra -video_size 1586x992 -framerate 24 -i - \
         -an -vcodec libx264 -preset medium -crf 16 -pix_fmt yuv420p -movflags +faststart "$4"

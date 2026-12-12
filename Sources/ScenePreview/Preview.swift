@@ -36,7 +36,8 @@ struct Preview {
     let clip = section.map { TrialClip(market: market, section: $0, guest: animal) }
     let plan = clip?.plan ?? MarketPlan(minutes: minutes, seed: seed)
     let rest = arguments.contains("--rest")
-    let fps = Double(value("fps", "12")) ?? 12
+    let mode = PlaybackRate(stored: Int(value("rate", value("fps", ""))) ?? 0)
+    let fps = Double(value("fps", String(mode.rawValue))) ?? 0
     guard fps > 0 && fps <= 120 else {
       throw NSError(domain: "Invalid preview frame rate", code: 2)
     }
@@ -64,7 +65,7 @@ struct Preview {
       )
     }
     stage.reducedMotion = arguments.contains("--reduced-motion")
-    stage.poseRate = value("rate", "12") == "4" ? 4 : 12
+    stage.playback = mode
     let pass = try RenderPass(width: width, height: height, scene: stage)
     for order in plan.orders where !raw && !rest {
       print(String(format: "%7.2f", order.delivery), order.guest, order.items)

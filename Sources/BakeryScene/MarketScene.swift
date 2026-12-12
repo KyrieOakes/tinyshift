@@ -14,7 +14,7 @@ import TinyShiftCore
   var time = 0.0
   var replying = false
   public var reducedMotion = false
-  public var poseRate: Double = 12
+  public var playback: PlaybackRate = .normal
   public var elapsedTime: (() -> TimeInterval)?
   private var sprites: [SKSpriteNode] = []
   private var used = 0

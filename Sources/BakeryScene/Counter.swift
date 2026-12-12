@@ -172,7 +172,7 @@ extension MarketScene {
   /// Anchors on the apron hem and the jaws are measured separately on each drawing.
   private func pick(_ order: Order, _ i: Int, _ now: Double) -> Grip? {
     let local = now - order.pickStart(i)
-    let t = floor(local * poseRate) / max(1, poseRate)
+    let t = floor(local * Double(playback.rawValue)) * playback.interval
     let kind = order.items[i]
     let at = bin(kind.rawValue)
     let low = kind == .baguette ? art.get("FoxCarry", 5) : art.get("Tomato", 4)

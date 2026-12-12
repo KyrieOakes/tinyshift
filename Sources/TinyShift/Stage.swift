@@ -32,7 +32,9 @@ import TinyShiftCore
     // fixed to the requested instant, then stop submitting frames altogether.
     settle = Task { [weak self] in
       do {
-        try await Task.sleep(for: .milliseconds(self?.preferredFramesPerSecond == 4 ? 350 : 190))
+        try await Task.sleep(
+          for: .milliseconds(
+            self?.preferredFramesPerSecond == PlaybackRate.economy.rawValue ? 350 : 190))
       } catch { return }
       self?.isPaused = true
     }
@@ -46,7 +48,7 @@ import TinyShiftCore
 struct SceneCanvas: NSViewRepresentable {
   let market: Market
   let plan: MarketPlan?
-  var rate: Int
+  var rate: PlaybackRate
   var calm: Bool
   var freeze: Bool
   var trial: TrialClip? = nil
@@ -58,7 +60,8 @@ struct SceneCanvas: NSViewRepresentable {
     view.ignoresSiblingOrder = true
     view.shouldCullNonVisibleNodes = true
     let scene = MarketScene(market: market, plan: plan, trial: trial)
-    scene.poseRate = Double(rate)
+    scene.playback = rate
+    view.preferredFramesPerSecond = rate.rawValue
     scene.reducedMotion = calm
     scene.elapsedTime = clock
     scene.present(elapsed: clock())
@@ -69,12 +72,14 @@ struct SceneCanvas: NSViewRepresentable {
   func updateNSView(_ view: ShopView, context: Context) {
     guard let stage = view.scene as? MarketScene else { return }
     stage.elapsedTime = clock
-    stage.poseRate = Double(rate)
+    let changed = stage.playback != rate || stage.reducedMotion != calm
+    stage.playback = rate
     stage.reducedMotion = calm
-    let preferred = rate == 4 ? 4 : 12
+    let preferred = rate.rawValue
     if view.preferredFramesPerSecond != preferred { view.preferredFramesPerSecond = preferred }
     let target = freeze ? clock() : nil
-    if let target, view.lastStill != target {
+    if let target, changed || view.lastStill != target {
+      if changed { view.lastStill = nil }
       // Present the exact contact pose before drawing is suspended, even after a wake.
       stage.present(elapsed: target)
       view.setNeedsDisplay(view.bounds)
