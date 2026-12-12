@@ -29,12 +29,20 @@ public struct Session: Equatable, Codable, Identifiable, Sendable {
   public let started: Date
   public private(set) var segments: [DateInterval] = []
   private var runningSince: Date?
+  /// The reminder boundary and the accounting boundary can be different.
+  /// Optional so receipts and unfinished sessions saved before this field still decode.
+  public private(set) var targetReachedAt: Date?
   public private(set) var ended: Date?
   public private(set) var completed = false
+  public var reachedTarget: Bool { targetReachedAt != nil || completed }
+  public var isOvertime: Bool { mode == .focus && reachedTarget && ended == nil }
   public var paused: Bool { ended == nil && runningSince == nil }
   public var isRunning: Bool { runningSince != nil }
   public var credited: Double { segments.reduce(0) { $0 + $1.duration } }
-  public var deadline: Date? { runningSince?.addingTimeInterval(max(duration - credited, 0)) }
+  public var deadline: Date? {
+    guard !reachedTarget else { return nil }
+    return runningSince?.addingTimeInterval(max(duration - credited, 0))
+  }
 
   public init(mode: Mode, market: Market, minutes: Int, now: Date, seed: UInt64) {
     self.id = UUID()
@@ -48,17 +56,29 @@ public struct Session: Equatable, Codable, Identifiable, Sendable {
   }
 
   public func elapsed(at now: Date) -> Double {
-    if completed { return duration }
-    if let deadline, now >= deadline { return duration }
     let additional = runningSince.map { max(0, now.timeIntervalSince($0)) } ?? 0
-    return min(duration, credited + additional)
+    let total = credited + additional
+    return mode == .rest ? min(duration, total) : total
   }
 
-  /// True only at the first transition to completed. Handles late ticks after sleep.
+  /// One notification per target, even if the clock jumps or the user pauses later.
+  /// Rest stops at the target. Focus keeps the same open segment until confirmation.
   @discardableResult public mutating func advance(to now: Date) -> Bool {
     guard let due = deadline, now >= due else { return false }
-    seal(at: due)
-    ended = due
+    targetReachedAt = due
+    if mode == .rest {
+      seal(at: due)
+      ended = due
+      completed = true
+    }
+    return true
+  }
+
+  /// Settle at the click itself, including fractions of a second since the last HUD tick.
+  @discardableResult public mutating func confirm(at now: Date) -> Bool {
+    guard isOvertime else { return false }
+    seal(at: now)
+    ended = max(now, segments.last?.end ?? started)
     completed = true
     return true
   }
@@ -74,7 +94,7 @@ public struct Session: Equatable, Codable, Identifiable, Sendable {
   }
 
   public mutating func endEarly(at now: Date) {
-    guard ended == nil, !advance(to: now) else { return }
+    guard ended == nil, !reachedTarget, !advance(to: now) else { return }
     seal(at: now)
     ended = max(now, segments.last?.end ?? started)
   }

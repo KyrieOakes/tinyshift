@@ -6,6 +6,40 @@ import XCTest
 @testable import BakeryScene
 
 final class WalkingTests: XCTestCase {
+  @MainActor func testLiveRefillsWaitForTheExitAndKeepTheStreetAndCounterRunning() async throws {
+    for market in Market.allCases {
+      let base = MarketPlan(minutes: 1, seed: 31)
+      let scene = MarketScene(market: market, plan: base)
+      for rate in [PlaybackRate.normal, .economy] {
+        scene.playback = rate
+        scene.restock(base)
+        for minute in [1, 7, 13, 1201] {
+          let exit = Double(minute * 60)
+          let before = base.batch(at: exit)
+          scene.restock(before)
+          let last = try XCTUnwrap(scene.visits.last)
+          XCTAssertLessThan(last.gone, before.refillAt)
+          scene.present(elapsed: exit + 0.3)
+          XCTAssertNotNil(last.leg(at: scene.time))
+          let after = base.batch(at: exit + 8)
+          scene.restock(after)
+          let first = try XCTUnwrap(scene.visits.first)
+          XCTAssertGreaterThan(first.entry, before.refillAt)
+          XCTAssertEqual(first.order.delivery, exit + 60)
+          XCTAssertEqual(scene.plan?.duration, after.duration)
+          XCTAssertEqual(scene.visits.count, 6)
+          let street = try XCTUnwrap(scene.neighbors)
+          XCTAssertFalse(street.active(at: exit + 12).isEmpty)
+          for t in [exit + 8.1, first.entry + 0.3, exit + 53.5, exit + 59.9, exit + 60] {
+            scene.present(elapsed: t)
+            XCTAssertEqual(scene.time, t)
+            XCTAssertEqual(scene.plan?.cumulativeSales(at: t), minute + (t == exit + 60 ? 1 : 0))
+          }
+        }
+      }
+    }
+  }
+
   @MainActor func testCounterKeepsOneTorsoAndBothFeetPlantedUntilHandoff() async throws {
     for market in Market.allCases {
       for guest in Guest.allCases {

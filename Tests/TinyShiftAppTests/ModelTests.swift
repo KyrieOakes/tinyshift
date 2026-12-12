@@ -29,6 +29,82 @@ final class ModelTests: XCTestCase {
     }
   }
 
+  @MainActor func testBothModesChimeOnceAndShowBannerWithMutedShop() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    let app = day.create()
+    app.sound = true
+    app.mix.music = false
+    app.mix.effects = false
+    app.mix.volume = 0
+    var plays = 0
+    app.reminder.playCompletion = { plays += 1 }
+    for mode in [Mode.focus, .rest] {
+      app.market = mode == .focus ? .evening : .spring
+      app.notify = mode == .focus
+      let before = plays
+      app.start(mode)
+      let id = try XCTUnwrap(app.session?.id)
+      day.advance(15)
+      app.togglePause()
+      day.advance(9000)
+      app.tick()
+      XCTAssertNil(app.completionBanner)
+      XCTAssertEqual(plays, before)
+      app.togglePause()
+      day.advance(Double(app.minutes(mode) * 60 - 16))
+      app.tick()
+      XCTAssertEqual(app.secondsLeft, 1)
+      XCTAssertNil(app.completionBanner)
+      XCTAssertEqual(plays, before)
+      day.advance(1)
+      app.tick()
+      app.tick()
+      app.togglePause()
+      XCTAssertEqual(app.completionBanner, id)
+      XCTAssertEqual(plays, before + 1)
+      XCTAssertFalse(app.reminder.finish())
+      app.handleNotification(id.uuidString)
+      XCTAssertEqual(app.session?.id, id)
+      XCTAssertTrue(app.records.isEmpty || mode == .rest)
+      app.confirmCompletion()
+      XCTAssertNil(app.session)
+      XCTAssertNil(app.completionBanner)
+      XCTAssertEqual(plays, before + 1)
+    }
+    XCTAssertEqual(plays, 2)
+    XCTAssertEqual(app.records.count, 1)
+  }
+
+  @MainActor func testEarlyStopMuteAndRelaunchDoNotPlayOldAlerts() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    let app = day.create()
+    var plays = 0
+    app.reminder.playCompletion = { plays += 1 }
+    app.sound = true
+    app.start(.rest)
+    day.advance(10)
+    app.askToStop()
+    app.endEarly()
+    day.advance(600)
+    app.tick()
+    XCTAssertNil(app.completionBanner)
+    XCTAssertFalse(app.reminder.finish())
+    app.sound = false
+    app.start(.focus)
+    day.advance(2400)
+    app.tick()
+    XCTAssertNotNil(app.completionBanner)
+    let restored = day.create()
+    restored.sound = true
+    restored.reminder.playCompletion = { plays += 1 }
+    restored.restore()
+    XCTAssertTrue(restored.session?.isOvertime == true)
+    XCTAssertNil(restored.completionBanner)
+    XCTAssertEqual(plays, 0)
+  }
+
   @MainActor func testManualSessionAndStaleNotification() async throws {
     let day = TestDay()
     defer { day.clean() }
@@ -56,20 +132,31 @@ final class ModelTests: XCTestCase {
     XCTAssertEqual(app.secondsLeft, 1)
     XCTAssertEqual(app.sold, 39)
     XCTAssertTrue(app.records.isEmpty)
-    day.advance(10_000)
+    day.advance(0.01)
     app.tick()
     app.tick()
-    XCTAssertTrue(app.didFinish == false && app.session?.completed == true)
+    XCTAssertFalse(app.didFinish)
+    XCTAssertTrue(app.session?.isOvertime == true)
     XCTAssertEqual(app.secondsLeft, 0)
     XCTAssertEqual(app.sold, 40)
-    XCTAssertEqual(app.records.count, 1)
-    XCTAssertEqual(app.records.first?.duration, 2400)
+    XCTAssertTrue(app.records.isEmpty)
     app.handleNotification(current)
+    XCTAssertNotNil(app.session)
+    XCTAssertTrue(app.records.isEmpty)
+    day.advance(180)
+    app.tick()
+    XCTAssertEqual(app.sold, 43)
+    XCTAssertEqual(app.extraSeconds, 180)
+    app.confirmCompletion()
+    app.confirmCompletion()
     app.handleNotification(current)
     XCTAssertTrue(app.didFinish)
     XCTAssertNil(app.session)
     XCTAssertEqual(collapsed, 1)
     XCTAssertEqual(revealed, 1)
+    XCTAssertEqual(app.records.count, 1)
+    XCTAssertEqual(app.records.first?.duration, 2580)
+    XCTAssertEqual(app.todayLoaves, 43)
     app.start(.rest)
     app.handleNotification(current)
     XCTAssertEqual(app.session?.mode, .rest)
@@ -78,9 +165,86 @@ final class ModelTests: XCTestCase {
     app.tick()
     XCTAssertTrue(app.session?.completed == true)
     XCTAssertEqual(app.records.count, 1)
-    app.home()
+    app.confirmCompletion()
     XCTAssertNil(try day.store.read().active)
     XCTAssertEqual(try day.store.read().records.count, 1)
+  }
+
+  @MainActor func testClosingBannerAndClickingNotificationsNeverSettleOrLeaveRest() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    let app = day.create()
+    var reveals = 0
+    app.revealWindow = { reveals += 1 }
+    app.restMinutes = 1
+    app.start(.rest)
+    let id = try XCTUnwrap(app.session?.id)
+    app.confirmCompletion()
+    XCTAssertEqual(app.session?.id, id)
+    day.advance(60)
+    app.tick()
+    let exact = app.session
+    XCTAssertEqual(app.completionBanner, id)
+    app.completionBanner = nil
+    app.handleNotification(id.uuidString)
+    day.advance(3600)
+    app.tick()
+    app.togglePause()
+    XCTAssertEqual(app.session, exact)
+    XCTAssertEqual(reveals, 1)
+    XCTAssertEqual(app.elapsed, 60)
+    XCTAssertEqual(app.secondsLeft, 0)
+    XCTAssertEqual(app.extraSeconds, 0)
+    XCTAssertEqual(app.sold, 0)
+    XCTAssertNil(app.shopPlan)
+    XCTAssertEqual(try day.store.read().active, exact)
+    let restored = day.create()
+    restored.restore()
+    XCTAssertEqual(restored.session, exact)
+    XCTAssertNil(restored.completionBanner)
+    restored.confirmCompletion()
+    XCTAssertNil(restored.session)
+    XCTAssertTrue(restored.records.isEmpty)
+    XCTAssertNil(try day.store.read().active)
+  }
+
+  @MainActor func testOvertimePauseAndConfirmationBetweenTicksUseTheActualClick() async throws {
+    let day = TestDay()
+    defer { day.clean() }
+    let app = day.create()
+    app.focusMinutes = 4
+    app.start(.focus)
+    let id = try XCTUnwrap(app.session?.id)
+    day.advance(240)
+    app.tick()
+    app.completionBanner = nil
+    app.handleNotification(id.uuidString)
+    day.advance(59.9)
+    app.togglePause()
+    XCTAssertEqual(app.extraSeconds, 59)
+    XCTAssertTrue(app.session?.paused == true)
+    let batch = try XCTUnwrap(app.shopPlan)
+    day.advance(300)
+    let restored = day.create()
+    restored.restore()
+    XCTAssertEqual(restored.shopPlan, batch)
+    XCTAssertNil(restored.completionBanner)
+    XCTAssertEqual(restored.sold, 4)
+    XCTAssertEqual(restored.extraSeconds, 59)
+    restored.togglePause()
+    day.advance(0.35)
+    // No UI tick between the minute boundary and the user's click.
+    restored.confirmCompletion()
+    restored.confirmCompletion()
+    XCTAssertNil(restored.session)
+    XCTAssertEqual(restored.records.count, 1)
+    let record = try XCTUnwrap(restored.records.first)
+    XCTAssertEqual(record.id, id)
+    XCTAssertEqual(record.planned, 240)
+    XCTAssertTrue(record.completed)
+    XCTAssertEqual(record.duration, 300.25, accuracy: 0.0001)
+    XCTAssertEqual(restored.todayLoaves, 5)
+    XCTAssertEqual(try day.store.read().records, restored.records)
   }
 
   @MainActor func testDismissStopRestoresOnlyAnOriginallyRunningSession() async throws {
@@ -145,10 +309,13 @@ final class ModelTests: XCTestCase {
     let relaunched = day.create()
     relaunched.handleNotification(id)
     relaunched.restore()
+    XCTAssertTrue(relaunched.session?.isOvertime == true)
+    XCTAssertTrue(relaunched.records.isEmpty)
+    relaunched.confirmCompletion()
     XCTAssertTrue(relaunched.didFinish)
     XCTAssertNil(relaunched.session)
     XCTAssertEqual(relaunched.records.count, 1)
-    XCTAssertEqual(relaunched.records[0].duration, 60, accuracy: 0.0001)
+    XCTAssertEqual(relaunched.records[0].duration, 60.81, accuracy: 0.0001)
     let again = day.create()
     again.restore()
     XCTAssertNil(again.session)
@@ -166,7 +333,7 @@ final class ModelTests: XCTestCase {
     app.start(.focus)
     day.advance(2400)
     app.tick()
-    app.home()
+    app.confirmCompletion()
     XCTAssertEqual(app.records.count, 1)
     XCTAssertEqual(try Data(contentsOf: day.store.url), bytes)
   }
@@ -182,12 +349,15 @@ final class ModelTests: XCTestCase {
     restored.restore()
     XCTAssertEqual(restored.session, session.session)
     XCTAssertEqual(restored.records, session.records)
-    XCTAssertEqual(restored.records.count, 1)
-    restored.home()
+    XCTAssertEqual(restored.records.count, 0)
+    XCTAssertEqual(restored.extraSeconds, 200)
+    day.advance(40)
+    restored.confirmCompletion()
     let cleared = day.create()
     cleared.restore()
     XCTAssertNil(cleared.session)
     XCTAssertEqual(cleared.records.count, 1)
+    XCTAssertEqual(cleared.records.first?.duration, 2640)
   }
 }
 
@@ -268,7 +438,7 @@ extension ModelTests {
     day.advance(1500)
     app.tick()
     XCTAssertEqual(app.sold, 45)
-    app.home()
+    app.confirmCompletion()
     XCTAssertEqual(Week(containing: day.date, records: app.records).loaves, 45)
     XCTAssertEqual(app.todayLoaves, 45)
     day.advance(2400)
@@ -314,7 +484,7 @@ extension ModelTests {
     XCTAssertEqual(revealed, 1)
     day.advance(600)
     app.tick()
-    app.home()
+    app.confirmCompletion()
     XCTAssertEqual(app.board, .opening)
     app.dismissBoard()
     app.page = .stats

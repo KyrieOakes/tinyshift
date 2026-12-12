@@ -7,9 +7,9 @@ import TinyShiftCore
   public static let artSize = CGSize(width: 1585, height: 992)
   let art = ArtBook()
   let market: Market
-  let plan: MarketPlan?
-  let visits: [Visit]
-  let neighbors: StreetLife?
+  private(set) var plan: MarketPlan?
+  private(set) var visits: [Visit]
+  private(set) var neighbors: StreetLife?
   var dusk: Bool { market == .evening }
   var time = 0.0
   var answering: Double?
@@ -42,6 +42,14 @@ import TinyShiftCore
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError() }
+
+  /// Keep the live canvas, character textures and ambient clock across refills.
+  public func restock(_ batch: MarketPlan) {
+    guard batch.duration != plan?.duration else { return }
+    plan = batch
+    visits = batch.orders.indices.map { Visit(plan: batch, index: $0, market: market) }
+    neighbors = StreetLife(plan: batch, market: market)
+  }
 
   public override func update(_ currentTime: TimeInterval) {
     if let elapsedTime { present(elapsed: elapsedTime()) }

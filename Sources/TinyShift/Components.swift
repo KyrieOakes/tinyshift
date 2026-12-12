@@ -182,8 +182,16 @@ struct PreferencesPanel: View {
     VStack(alignment: .leading, spacing: 15) {
       Text("偏好设置").font(.system(size: 18, weight: .semibold))
       Toggle("开始后自动全屏", isOn: $model.autoExpand)
-      Toggle("完成时播放提示音", isOn: $model.sound)
-      Toggle("使用系统通知", isOn: $model.notify)
+      HStack {
+        Toggle("完成时播放提示音", isOn: $model.sound)
+        Button("试听") { model.reminder.playCompletion() }
+          .accessibilityLabel("试听完成提示音")
+      }
+      if model.reminder.supportsSystemAlerts {
+        Toggle("使用系统通知", isOn: $model.notify)
+      } else {
+        Text("预览模式只在窗口右上角显示提醒。").font(.caption).foregroundStyle(.secondary)
+      }
       if model.notify && denied {
         Text("系统通知已关闭，到点仍会出现应用内提示。").font(.caption).foregroundStyle(.secondary)
       }

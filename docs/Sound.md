@@ -12,8 +12,17 @@
 | --- | --- | --- |
 | 背景音乐 | `SugarSnow.m4a`、`Lamplight.m4a` | 立体声 AAC，48 kHz，跟场景走 |
 | 动作音效 | `Tongs`、`Tray`、`Paper`、`HandOver` | 夹紧、落盘、装袋和递袋 |
+| 完成提示 | `Completion.wav` | 学习和休息到点共用，2.18 秒的上行三音 |
 
 短音用 48 kHz 单声道 PCM WAV。所有旋律、音色和柜台音效均在本仓库编写与合成。运行时无需网络或麦克风。
+
+## 到点提醒
+
+偏好设置里的「完成时播放提示音」默认开启。点「试听」只试听一次，不更改开关。弱音钢琴配少量八音盒音色，按 G4、D5、G5 依次奏出，尾音自然淡出。学习和休息归零时，先停止面包房声音，再提示一次。关掉音乐、动作音效或调低面包房音量均不影响它。开张提醒没有提示音。
+
+系统通知使用同一段 PCM 音频。按 [Apple 自定义通知声音要求](https://developer.apple.com/documentation/usernotifications/unnotificationsound)，构建时将该文件单独放在主应用的 `Contents/Resources/Completion.wav`，SwiftPM 直接读取 `Sound` 子目录。系统按权限成功安排的声音和横幅由系统负责。任一项无法安排时，应用在目标时间本地补上该项。窗口内卡片 7 秒后收起。点击系统通知唤回窗口，确认按钮仍由用户操作。应用退出后只有已安排的系统通知可用。
+
+学习目标达成 3 秒后，仍在学习时从当前播放位置接回配乐。新订单沿用夹取、落盘、装袋、递袋音效。补货只更新后续音效，不重启配乐、不重复响完成音。休息归零后保持安静，直到用户确认。
 
 ## 重做音色
 
@@ -23,6 +32,7 @@
 conda activate Tomato-Clock
 python scripts/compose_audio.py --output .build/sound-candidates
 python scripts/compose_audio.py --only sounds --output .build/sound-candidates
+python scripts/compose_audio.py --only completion --output .build/sound-candidates
 swift run ScenePreview --trial minute --market spring --soundtrack
 ```
 

@@ -95,9 +95,12 @@ struct Crossing {
 struct StreetLife {
   private static let bucket: Double = 12
   private let slots: [[Crossing]]
+  private let origin: Double
 
   init(plan: MarketPlan, market: Market) {
-    let length = plan.duration
+    let start = plan.batchStart
+    origin = start
+    let length = plan.duration - start
     var buckets = Array(repeating: [Crossing](), count: Int(length / Self.bucket) + 1)
     var random = BakeryRandom(seed: (plan.seed ?? 71) ^ 0xbd16_e5cd_dac4_c139)
     // Leave the near path to an approaching buyer. Split the free time into
@@ -118,13 +121,16 @@ struct StreetLife {
         cursor = edge
       }
     }
-    var opening = -4.65
+    let refill = start + MarketPlan.farewell
+    var opening = start == 0 ? -4.65 : refill
     for i in plan.orders.indices {
       let visit = Visit(plan: plan, index: i, market: market)
       fill(.near, from: opening, through: visit.entry, every: 11)
       opening = visit.order.delivery
     }
-    fill(.far, from: -1.45, through: length + 1.2, every: market == .spring ? 12 : 19)
+    fill(
+      .far, from: start == 0 ? -1.45 : refill, through: plan.duration + 1.2,
+      every: market == .spring ? 12 : 19)
 
     var lineup = Neighbor.allCases.shuffled(using: &random)
     var available = Dictionary(uniqueKeysWithValues: Neighbor.allCases.map { ($0, -100.0) })
@@ -140,8 +146,8 @@ struct StreetLife {
     }
     func remember(_ person: Crossing) {
       available[person.neighbor] = person.end + 3
-      let first = max(0, Int(person.start / Self.bucket))
-      let last = min(buckets.count - 1, Int(person.end / Self.bucket))
+      let first = max(0, Int((person.start - start) / Self.bucket))
+      let last = min(buckets.count - 1, Int((person.end - start) / Self.bucket))
       for bucket in first...last { buckets[bucket].append(person) }
     }
 
@@ -172,8 +178,9 @@ struct StreetLife {
   }
 
   func active(at time: Double) -> [Crossing] {
-    guard time >= 0, time < Double(slots.count) * Self.bucket else { return [] }
-    return slots[Int(time / Self.bucket)].filter { time >= $0.start && time < $0.end }
+    let local = time - origin
+    guard local >= 0, local < Double(slots.count) * Self.bucket else { return [] }
+    return slots[Int(local / Self.bucket)].filter { time >= $0.start && time < $0.end }
   }
 }
 

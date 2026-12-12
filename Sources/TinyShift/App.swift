@@ -33,7 +33,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let defaults = UserDefaults(suiteName: "TinyShift.Demo.\(UUID())")!
         model = Model(
           defaults: defaults, store: nil, allowSystemAlerts: false, soundOutput: DeviceAudio())
-        model.sound = false
         model.autoExpand = false
       } else {
         model = Model(store: archive, allowSystemAlerts: true, soundOutput: DeviceAudio())

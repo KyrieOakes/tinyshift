@@ -111,6 +111,16 @@ struct SoundMix: Equatable {
     synchronize()
   }
 
+  /// Refresh the next few orders without touching the looping music player.
+  func restock(market: Market, plan: MarketPlan) {
+    guard let run = playback, run.end == .infinity else { return }
+    let score = Soundtrack(market: market, plan: plan)
+    playback = Playback(score: score, end: run.end, clock: run.clock)
+    let now = run.clock()
+    next = score.cues.firstIndex { $0.at > now } ?? score.cues.count
+    advance()
+  }
+
   /// Start, resume or wake at the actual music position. Never fire old effects
   /// after seeking past them, even if sleep crossed several orders.
   func synchronize() {
@@ -191,7 +201,7 @@ struct SoundMix: Equatable {
       }
       next += 1
     }
-    if mix.gain(.music) > 0, !fading {
+    if run.end.isFinite, mix.gain(.music) > 0, !fading {
       if run.end - now <= fadeLength {
         output?.fade(.music, to: 0, duration: run.end - now)
         fading = true

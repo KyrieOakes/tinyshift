@@ -3,6 +3,34 @@ import XCTest
 @testable import TinyShiftCore
 
 final class MarketTests: XCTestCase {
+  func testOvertimeRefillsAreBoundedAndEachFullMinuteSellsExactlyOne() throws {
+    for length in [1, 4, 40, 120] {
+      for seed in 0..<24 {
+        let initial = MarketPlan(minutes: length, seed: UInt64(seed))
+        let original = try JSONEncoder().encode(initial)
+        let restored = try JSONDecoder().decode(MarketPlan.self, from: original)
+        XCTAssertEqual(initial.batch(at: initial.refillAt - 0.01), initial)
+        for extra in [0, 1, 3, 5, 6, 7, 59, 121, 1440, 10_000] {
+          let time = initial.duration + Double(extra * 60)
+          let batch = initial.batch(at: time)
+          XCTAssertEqual(batch.cumulativeSales(at: time), length + extra)
+          XCTAssertEqual(batch.cumulativeSales(at: time - 0.01), length + extra - 1)
+          let next = restored.batch(at: time + 8)
+          XCTAssertEqual(next, initial.batch(at: time + 8))
+          XCTAssertEqual(next.cumulativeSales(at: time + 8), length + extra)
+          XCTAssertEqual(next.orders.count, 6)
+          XCTAssertTrue(next.orders.allSatisfy { $0.items.count == 1 })
+          XCTAssertEqual(next.snapshot(at: time + 8).inventory.total, 6)
+          XCTAssertEqual(next.snapshot(at: next.duration).inventory.inShop, 0)
+          if next != batch { XCTAssertNotEqual(next.orders.first?.guest, batch.orders.last?.guest) }
+          for (a, b) in zip(next.orders, next.orders.dropFirst()) {
+            XCTAssertNotEqual(a.guest, b.guest)
+          }
+        }
+      }
+    }
+  }
+
   func testEverySelectableLengthAndAllTransferEvents() {
     for length in 1...120 {
       for seed: UInt64 in 0..<12 {

@@ -1,4 +1,4 @@
-"""Bake TinyShift's original Christmas music and counter effects offline on macOS.
+"""Bake TinyShift's Christmas music, counter effects and completion cue offline on macOS.
 
 Only NumPy and the system AAC encoder are needed. The app reads the finished
 assets, never the synthesis code. No third-party samples or network calls.
@@ -264,15 +264,37 @@ def sounds(destination):
         print(f"{name:16} {len(raw) / RATE:.3f}s  peak {np.max(np.abs(sound)):.3f}")
 
 
+def completion(destination):
+    """A short, rising three-note cadence. Separate from the looping score and counter mix."""
+    duration = 2.18
+    dry = seconds(duration) * 0
+    for at, note, velocity in [(0.025, "G4", 0.93), (0.295, "D5", 0.83), (0.665, "G5", 1.0)]:
+        n = pitch(note)
+        # A felt hammer and a quieter octave below give each note a rounded start.
+        for voice, key, gain, decay in [("felt", n, 1.0, 0.54), ("felt", n - 12, 0.30, 0.65),
+                                        ("box", n, 0.20, 0.33)]:
+            start = round(at * RATE)
+            sample = tone(voice, key)[:len(dry) - start]
+            t = np.arange(len(sample)) / RATE
+            dry[start:start + len(sample)] += velocity * gain * sample * np.exp(-t / decay)
+    wet = room(np.column_stack([dry, dry]), .68, .18).mean(axis=1)
+    wet *= envelope(seconds(duration), duration, .022, .38)
+    cue = level(wet, -22.5, .45)
+    write(destination / "Completion.wav", cue)
+    print(f"Completion       {duration:.3f}s  peak {np.max(np.abs(cue)):.3f}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--only", choices=("music", "sounds"))
+    parser.add_argument("--only", choices=("music", "sounds", "completion"))
     parser.add_argument("--output", type=Path, default=SOUND)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    if args.only != "music":
+    if args.only in (None, "completion"):
+        completion(args.output)
+    if args.only in (None, "sounds"):
         sounds(args.output)
-    if args.only != "sounds":
+    if args.only in (None, "music"):
         for evening in (False, True):
             music(args.output, evening)
 

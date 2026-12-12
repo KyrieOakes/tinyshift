@@ -71,6 +71,7 @@ struct SceneCanvas: NSViewRepresentable {
 
   func updateNSView(_ view: ShopView, context: Context) {
     guard let stage = view.scene as? MarketScene else { return }
+    if trial == nil, let plan { stage.restock(plan) }
     stage.elapsedTime = clock
     let changed = stage.playback != rate || stage.reducedMotion != calm
     stage.playback = rate
@@ -125,7 +126,6 @@ struct RunningView: View {
   @EnvironmentObject var model: Model
   @Environment(\.accessibilityReduceMotion) private var reduce
   let session: Session
-  @State private var farewellEnded = false
   let fullScreen: () -> Void
 
   var body: some View {
@@ -140,11 +140,10 @@ struct RunningView: View {
       ZStack {
         FullBleed(market: market) {
           SceneCanvas(
-            market: market, plan: session.plan, rate: model.pace, calm: reduce || model.calm,
-            freeze: session.paused
-              || (session.completed && (session.mode == .rest || farewellEnded))
+            market: market, plan: model.shopPlan, rate: model.pace, calm: reduce || model.calm,
+            freeze: session.paused || session.ended != nil
           ) { [weak model = model] in
-            model?.sceneTime ?? session.credited
+            model?.elapsed ?? session.credited
           }
         }
         if !market.night {
@@ -155,10 +154,7 @@ struct RunningView: View {
           .frame(width: unit * 0.54, height: unit * 0.54)
           .position(x: atX, y: atY).allowsHitTesting(false)
         }
-        if session.completed {
-          Button(action: { model.home() }) {
-            Color.clear.contentShape(Rectangle())
-          }.buttonStyle(.plain).accessibilityLabel("返回主页")
+        if session.reachedTarget {
           finishPanel(width: box)
             .position(x: atX, y: atY)
         } else {
@@ -172,6 +168,8 @@ struct RunningView: View {
               }
             }
             .position(x: atX, y: atY)
+        }
+        if model.completionBanner == nil && session.ended == nil {
           VStack {
             HStack {
               Spacer()
@@ -185,22 +183,60 @@ struct RunningView: View {
           }
         }
       }
+      .overlay(alignment: .topTrailing) {
+        ZStack {
+          if model.completionBanner == session.id {
+            completionBanner
+              .transition(.move(edge: .top).combined(with: .opacity))
+              .task {
+                do { try await Task.sleep(for: .seconds(7)) } catch { return }
+                if model.completionBanner == session.id { model.completionBanner = nil }
+              }
+          }
+        }
+        .padding(.top, 16).padding(.trailing, 20)
+        .animation(
+          reduce || model.calm ? nil : .easeOut(duration: 0.24), value: model.completionBanner)
+      }
       .foregroundStyle(.white)
       .environment(\.colorScheme, .dark)
     }
     .ignoresSafeArea()
-    .task(id: session.completed) {
-      guard session.completed, session.mode == .focus, let end = session.ended else { return }
-      let still = max(0, 8 - model.clock.now.timeIntervalSince(end))
-      do { try await Task.sleep(for: .seconds(still)) } catch { return }
-      farewellEnded = true
-    }
     .alert("提前结束本次\(session.mode.name)？", isPresented: $model.confirmingStop) {
       Button("继续\(session.mode.name)", role: .cancel) { model.cancelStop() }
       Button("结束", role: .destructive) { model.endEarly() }
     } message: {
       Text(session.mode == .focus ? "已经学习的时间会保留，本轮不计入完成次数。" : "结束后回到主页，可以再选一次学习或休息。")
     }
+  }
+
+  private var completionBanner: some View {
+    Button {
+      model.completionBanner = nil
+    } label: {
+      HStack(spacing: 12) {
+        if session.mode == .focus {
+          LoafMark(size: 44)
+        } else {
+          Image(systemName: "cup.and.saucer.fill").font(.system(size: 26))
+            .foregroundStyle(Color(hex: 0xFFDA8C)).frame(width: 44)
+            .accessibilityHidden(true)
+        }
+        VStack(alignment: .leading, spacing: 3) {
+          Text(session.mode == .focus ? "学习目标达成" : "休息结束啦")
+            .font(.system(size: 15, weight: .semibold, design: .rounded))
+          Text(session.mode == .focus ? "点「确定」时结算" : "点「确定」回到主页")
+            .font(.system(size: 12)).opacity(0.93)
+        }
+        Spacer()
+        Image(systemName: "xmark").font(.system(size: 11, weight: .medium))
+          .opacity(0.8).accessibilityHidden(true)
+      }
+      .padding(.horizontal, 15)
+      .frame(width: 248, height: 64)
+      .background(.black.opacity(0.23), in: RoundedRectangle(cornerRadius: 18))
+      .glassBox(radius: 18)
+    }.buttonStyle(Pressure()).help("收起提醒").accessibilityHint("收起提醒，保留当前画面")
   }
 
   private func timer(width: CGFloat) -> some View {
@@ -253,31 +289,55 @@ struct RunningView: View {
   }
 
   private func finishPanel(width: CGFloat) -> some View {
-    Button {
-      model.home()
-    } label: {
-      VStack(spacing: width * 0.046) {
+    let radius = width * 0.124
+    return VStack(spacing: width * 0.043) {
+      HStack(spacing: width * 0.031) {
         Image(systemName: session.mode == .focus ? "checkmark.seal.fill" : "cup.and.saucer.fill")
-          .font(.system(size: width * 0.11, weight: .medium))
-          .foregroundStyle(Color(hex: 0xFFDA8C))
+          .foregroundStyle(Color(hex: 0xFFDA8C)).accessibilityHidden(true)
         Text(session.mode.finishedName)
-          .font(.system(size: width * 0.092, weight: .bold, design: .rounded))
-        HStack(spacing: width * 0.047) {
-          Text("00:00")
-          if let plan = session.plan {
-            Label("\(model.sold) / \(plan.total)", systemImage: "basket")
-              .accessibilityLabel("售出全部 \(plan.total) 个面包")
-          } else {
-            Text("休息好了")
-          }
+      }
+      .font(.system(size: width * 0.083, weight: .bold, design: .rounded))
+      if session.isOvertime {
+        HStack(spacing: width * 0.034) {
+          Text(session.paused ? "已暂停" : "继续计时")
+            .font(.system(size: max(13, width * 0.056), weight: .medium))
+          Text("+" + Session.countdown(Double(model.extraSeconds)))
+            .font(.system(size: width * 0.115, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .accessibilityLabel("已延长 \(model.extraSeconds) 秒")
         }
-        .font(.system(size: max(13, width * 0.061), weight: .medium, design: .rounded))
-        .monospacedDigit()
-        Label("返回主页", systemImage: "arrow.turn.up.left")
-          .font(.system(size: max(13, width * 0.048), weight: .semibold))
-          .padding(.horizontal, 16).padding(.vertical, 10)
-          .background(.white.opacity(0.17), in: Capsule()).padding(.top, 5)
-      }.frame(width: width).padding(.vertical, width * 0.09).glassBox(radius: width * 0.124)
-    }.buttonStyle(Pressure()).keyboardShortcut(.return, modifiers: [])
+        .lineLimit(1).minimumScaleFactor(0.65)
+        Label("已售 \(model.sold) 个面包", systemImage: "basket")
+          .font(.system(size: max(13, width * 0.06), weight: .medium, design: .rounded))
+          .monospacedDigit()
+      } else {
+        Text("00:00").font(.system(size: width * 0.143, weight: .semibold, design: .rounded))
+      }
+      HStack(spacing: width * 0.04) {
+        if session.isOvertime {
+          RoundAction(
+            symbol: session.paused ? "play.fill" : "pause.fill",
+            title: session.paused ? "继续计时（空格）" : "暂停计时（空格）",
+            size: max(36, width * 0.146), filled: true
+          ) { model.togglePause() }
+          .keyboardShortcut(.space, modifiers: [])
+        }
+        Button {
+          model.confirmCompletion()
+        } label: {
+          Text("确定")
+            .font(.system(size: max(14, width * 0.058), weight: .semibold))
+            .foregroundStyle(Color(hex: 0x553016))
+            .frame(width: width * 0.41, height: max(36, width * 0.146))
+            .background(Color(hex: 0xFFE3A8), in: Capsule())
+        }
+        .buttonStyle(Pressure()).keyboardShortcut(.return, modifiers: [])
+        .help(session.isOvertime ? "按当前学习时长结算并返回主页" : "返回主页")
+      }.padding(.top, width * 0.012)
+    }
+    .frame(width: width * 0.9).padding(.horizontal, width * 0.05)
+    .padding(.vertical, width * 0.081)
+    .background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: radius))
+    .glassBox(radius: radius)
   }
 }

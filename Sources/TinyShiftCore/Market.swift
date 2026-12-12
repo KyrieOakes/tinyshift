@@ -12,7 +12,7 @@ public enum Mode: String, CaseIterable, Identifiable, Codable, Sendable {
   public var id: Self { self }
   public var name: String { self == .focus ? "学习" : "休息" }
   public var defaultMinutes: Int { self == .focus ? 40 : 10 }
-  public var finishedName: String { self == .focus ? "面包售罄" : "休息结束" }
+  public var finishedName: String { self == .focus ? "目标达成" : "休息结束" }
 }
 
 public enum Loaf: Int, CaseIterable, Sendable, Codable {
@@ -71,6 +71,57 @@ public struct MarketPlan: Equatable, Sendable, Codable {
   /// Sessions saved before the street was animated have no seed. Their orders still replay.
   package let seed: UInt64?
   public var total: Int { stock.reduce(0, +) }
+
+  /// Orders, the street and sound cues all use the original session clock.
+  /// Keep the previous batch visible through the customer's full exit.
+  package static let farewell: Double = 8
+  private static let refillMinutes = 6
+  package var batchStart: Double { duration - Double(total * 60) }
+  package var refillAt: Double { duration + Self.farewell }
+
+  /// Seek straight to one small batch. Neither the save nor the work done on a
+  /// wake grows with the number of extra minutes. Only call on the original plan.
+  package func batch(at elapsed: Double) -> MarketPlan {
+    guard elapsed >= refillAt else { return self }
+    let length = Double(Self.refillMinutes * 60)
+    let index = Int((elapsed - refillAt) / length)
+    return MarketPlan(refilling: self, index: index)
+  }
+
+  private init(refilling original: MarketPlan, index: Int) {
+    let count = Self.refillMinutes
+    let start = original.duration + Double(index * count * 60)
+    duration = start + Double(count * 60)
+    stock = Array(repeating: count / Loaf.allCases.count, count: Loaf.allCases.count)
+    let key = (original.seed ?? 71) &+ (UInt64(index + 1) &* 0x9e37_79b9_7f4a_7c15)
+    seed = key
+    var random = BakeryRandom(seed: key)
+    var guests = Guest.allCases.shuffled(using: &random)
+    // Rotate the closing guest at each boundary so nobody immediately re-enters.
+    let last = original.orders.last?.guest.rawValue ?? 0
+    var previousGuest = Guest.allCases[(last + index) % Guest.allCases.count]
+    let final = Guest.allCases[(last + index + 1) % Guest.allCases.count]
+    var loaves = Loaf.allCases.flatMap { Array(repeating: $0, count: count / Loaf.allCases.count) }
+    loaves.shuffle(using: &random)
+    orders = loaves.enumerated().map { i, loaf in
+      if guests.isEmpty { guests = Guest.allCases.shuffled(using: &random) }
+      let guest: Guest
+      if i == count - 1 {
+        guest = final
+      } else {
+        let j =
+          guests.firstIndex { $0 != previousGuest && (i != count - 2 || $0 != final) }
+          ?? guests.startIndex
+        guest = guests.remove(at: j)
+      }
+      previousGuest = guest
+      return Order(guest: guest, items: [loaf], delivery: start + Double((i + 1) * 60))
+    }
+  }
+
+  package func cumulativeSales(at elapsed: Double) -> Int {
+    Int(batchStart / 60) + snapshot(at: elapsed).inventory.sold
+  }
 
   /// Only 1...120 minutes are selectable. One loaf per minute. At 40 minutes the stock is 13 + 14 + 13.
   public init(minutes: Int, seed: UInt64) {

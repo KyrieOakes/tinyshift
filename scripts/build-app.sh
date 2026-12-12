@@ -58,6 +58,8 @@ while IFS= read -r relative; do
     [[ "$relative" =~ ^(Art/([a-zA-Z0-9]+\.png|Frames\.json)|Sound/[a-zA-Z0-9]+\.(wav|m4a))$ ]]
     source="$resources/$relative"
     [[ -f "$source" && ! -L "$source" && ! -L "$resources" && ! -L "$(dirname "$source")" ]]
+    # The notification center resolves its custom sound by name in the main bundle.
+    if [[ "$relative" == Sound/Completion.wav ]]; then relative=Completion.wav; fi
     cp -X "$source" "$contents/Resources/$relative"
 done < Packaging/Assets.txt
 for size in 16 32 128 256 512; do

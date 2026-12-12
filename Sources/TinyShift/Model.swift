@@ -64,7 +64,10 @@ final class Model: ObservableObject {
     didSet { if !preview && session == nil { audio.stop() } }
   }
   @Published private(set) var session: Session?
+  @Published var completionBanner: UUID?
+  @Published private(set) var shopPlan: MarketPlan?
   @Published private(set) var secondsLeft = 0
+  @Published private(set) var extraSeconds = 0
   @Published private(set) var sold = 0
   @Published var confirmingStop = false
   @Published var storageIssue: String?
@@ -73,14 +76,6 @@ final class Model: ObservableObject {
   var endWindow: (() -> Void)?
   var revealWindow: (() -> Void)?
   var closeWindow: (() -> Void)?
-
-  /// Give the final customer time to leave. Session credit and sale counts have
-  /// already stopped at zero and acknowledging the result always takes priority.
-  var sceneTime: Double {
-    guard let s = session else { return 0 }
-    guard s.mode == .focus, s.completed, let end = s.ended else { return s.elapsed(at: clock.now) }
-    return s.duration + max(0, min(8, clock.now.timeIntervalSince(end)))
-  }
 
   var records: [ShiftRecord] { archive.records }
   var elapsed: Double { session?.elapsed(at: clock.now) ?? 0 }
@@ -175,11 +170,11 @@ final class Model: ObservableObject {
     pulse?.invalidate()
     pulse = nil
     session = updated
+    shopPlan = updated.plan?.batch(at: updated.elapsed(at: clock.now))
     archive.store(updated)
     save()
-    updateReadout(updated)
     checkOpening()
-    if updated.isRunning {
+    if updated.isRunning && !updated.reachedTarget {
       reminder.arm(updated, notify: notify, play: sound, clock: clock)
       audio.play(market: updated.market, plan: updated.plan, until: updated.duration) { [clock] in
         updated.elapsed(at: clock.now)
@@ -187,13 +182,18 @@ final class Model: ObservableObject {
     } else {
       audio.stop()
     }
+    updateReadout(updated)
+  }
+
+  private func reachedTarget(_ active: Session) {
+    show(active)
+    if reminder.finish() { completionBanner = active.id }
   }
 
   func tick() {
     guard var active = session, active.isRunning else { return }
     if active.advance(to: clock.now) {
-      show(active)
-      reminder.finish()
+      reachedTarget(active)
     } else {
       updateReadout(active)
     }
@@ -203,19 +203,31 @@ final class Model: ObservableObject {
     let elapsed = active.elapsed(at: clock.now)
     let remaining = max(0, Int(ceil(active.duration - elapsed)))
     if remaining != secondsLeft { secondsLeft = remaining }
-    let amount = active.plan?.snapshot(at: elapsed).inventory.sold ?? 0
+    let extra = max(0, Int(elapsed - active.duration))
+    if extraSeconds != extra { extraSeconds = extra }
+    if let current = shopPlan, elapsed >= current.refillAt, let plan = active.plan {
+      let fresh = plan.batch(at: elapsed)
+      shopPlan = fresh
+      audio.restock(market: active.market, plan: fresh)
+    }
+    let amount = shopPlan?.cumulativeSales(at: elapsed) ?? 0
     if amount != sold { sold = amount }
-    guard let deadline = active.deadline else { return }
-    // All handoffs are on second boundaries. The HUD can stay completely idle
-    // until the next digit changes. Always calculate from the running deadline,
-    // including after missed callbacks, so coalescing never accumulates drift.
-    let boundary = deadline.addingTimeInterval(-Double(max(0, remaining - 1)))
-    let fire = Date().addingTimeInterval(max(0.004, boundary.timeIntervalSince(clock.now)))
+    guard active.isRunning else { return }
+    // Leave room for the chime. Resume the score at the real playhead, without
+    // replaying the last sale or restarting it at every subsequent refill.
+    if active.isOvertime, extra >= 3, !audio.isPlaying {
+      audio.play(market: active.market, plan: shopPlan, until: .infinity) { [clock] in
+        active.elapsed(at: clock.now)
+      }
+    }
+    // Use the session clock on both sides of zero, including after missed callbacks.
+    let delay = floor(elapsed) + 1 - elapsed
+    let fire = Date().addingTimeInterval(max(0.004, delay))
     pulse?.invalidate()
     let timer = Timer(fire: fire, interval: 0, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated { self?.tick() }
     }
-    timer.tolerance = remaining <= 1 ? 0 : 0.025
+    timer.tolerance = remaining == 1 || extra % 60 == 59 ? 0 : 0.025
     RunLoop.main.add(timer, forMode: .common)
     pulse = timer
   }
@@ -226,10 +238,10 @@ final class Model: ObservableObject {
     if active.paused {
       active.resume(at: clock.now)
     } else {
+      let reached = active.reachedTarget
       active.pause(at: clock.now)
-      if active.completed {
-        show(active)
-        reminder.finish()
+      if !reached && active.reachedTarget {
+        reachedTarget(active)
         return
       }
       reminder.cancel(id: active.id)
@@ -239,7 +251,7 @@ final class Model: ObservableObject {
 
   func askToStop() {
     tick()
-    guard let s = session, s.ended == nil, !confirmingStop else { return }
+    guard let s = session, !s.reachedTarget, s.ended == nil, !confirmingStop else { return }
     shouldResume = s.isRunning
     if shouldResume { togglePause() }
     confirmingStop = session?.paused == true
@@ -253,23 +265,35 @@ final class Model: ObservableObject {
 
   func endEarly() {
     confirmingStop = false
-    guard var active = session, !active.completed else { return }
+    guard var active = session, !active.reachedTarget else { return }
     active.endEarly(at: clock.now)
-    archive.store(active)
-    home()
+    if active.reachedTarget {
+      reachedTarget(active)
+    } else {
+      returnHome(after: active)
+    }
   }
 
-  func home() {
-    guard let s = session else { return }
+  func confirmCompletion() {
+    guard var active = session, active.reachedTarget else { return }
+    if active.isOvertime { active.confirm(at: clock.now) }
+    returnHome(after: active)
+  }
+
+  private func returnHome(after s: Session) {
+    guard s.ended != nil else { return }
     pulse?.invalidate()
     pulse = nil
     audio.stop()
     didFinish = s.completed
+    completionBanner = nil
     reminder.cancel(id: s.id)
+    archive.store(s)
     archive.store(nil)
     save()
     page = .home
     session = nil
+    shopPlan = nil
     checkOpening()
     endWindow?()
   }
@@ -295,11 +319,10 @@ final class Model: ObservableObject {
       return
     }
     pendingNotification = nil
-    guard s.id.uuidString == key, !s.paused else { return }
+    guard s.id.uuidString == key else { return }
     tick()
-    guard session?.completed == true else { return }
+    guard session?.reachedTarget == true else { return }
     revealWindow?()
-    home()
   }
 
   func startOpeningChecks() {
@@ -330,7 +353,7 @@ final class Model: ObservableObject {
     refreshDailyTotals(on: now)
     guard watchesForOpening else { return }
     let today = localDay
-    let studying = session?.mode == .focus && session?.completed != true
+    let studying = session?.mode == .focus
     let sold = todayLoaves > 0
     let notifyNow = bell.evaluate(
       at: now, enabled: openingReminders, studying: studying, hasSales: sold)
@@ -340,7 +363,7 @@ final class Model: ObservableObject {
     }
     if notifyNow {
       openingDay = today
-      if notify { reminder.postOpening(on: today) }
+      if notify && session?.reachedTarget != true { reminder.postOpening(on: today) }
     }
     bellTimer?.invalidate()
     bellTimer = nil

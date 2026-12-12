@@ -120,17 +120,22 @@ extension MarketScene {
       (0, 0), (-32, -5), (35, -7), (-14, -28), (27, -33),
       (-37, -35), (5, -52), (38, -48), (-22, -54), (24, -56),
     ]
+    // Fresh loaves settle into the baskets in order, once the previous guest has left.
+    let start = plan?.batchStart ?? 0
+    let refill = start + MarketPlan.farewell + Double(kind.rawValue) * 0.18
+    let appear = start > 0 && !reducedMotion ? ease((time - refill) / 0.48) : 1
+    let lift = -14 * (1 - appear)
     for i in (0..<min(count, pile.count)).reversed() {
       if playback == .normal, i == 0 {
         // The front loaf is already between the tips when grip transfers ownership.
-        bread(kind, p.offset(0, -15), w: 75 * counterScale, tilt: -0.12)
+        bread(kind, p.offset(0, -15 + lift), w: 75 * counterScale, tilt: -0.12, alpha: appear)
         continue
       }
       let (dx, dy) = pile[i]
       let spot = p.offset(Double(dx) * counterScale, Double(dy) * counterScale)
       let size = (kind == .croissant ? 69.0 : 60.0) * counterScale
       let tilt = Double((i * 17) % 5 - 2) * 0.11
-      bread(kind, spot, w: size, tilt: tilt)
+      bread(kind, spot.offset(0, lift), w: size, tilt: tilt, alpha: appear)
     }
     // Same pixels as the front of the basket, drawn again above the bread.
     let fraction = 90.0 / 297
@@ -139,7 +144,7 @@ extension MarketScene {
       warm: true)
   }
 
-  func bread(_ kind: Loaf, _ p: Point, w: Double, tilt: Double) {
+  func bread(_ kind: Loaf, _ p: Point, w: Double, tilt: Double, alpha: Double = 1) {
     var width = w
     var angle = tilt
     if kind == .baguette {
@@ -147,8 +152,8 @@ extension MarketScene {
       width *= 1.13
     }
     if kind == .pretzel { width *= 0.90 }
-    shadow(p.offset(2, w * 0.22), w * 1.20, w * 0.51, 0.49)
-    stamp(art.get("Goods", kind.rawValue), p, width: width, angle: angle, warm: true)
+    shadow(p.offset(2, w * 0.22), w * 1.20, w * 0.51, 0.49 * alpha)
+    stamp(art.get("Goods", kind.rawValue), p, width: width, angle: angle, alpha: alpha, warm: true)
   }
 
   private func idleFox(_ service: Service, time t: Double) {

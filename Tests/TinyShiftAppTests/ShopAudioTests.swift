@@ -169,9 +169,10 @@ final class ShopAudioTests: XCTestCase {
     model.tick()
     XCTAssertFalse(model.audio.isPlaying)
     XCTAssertNil(model.audio.nextWake)
-    XCTAssertEqual(model.records.count, 1)
+    XCTAssertTrue(model.records.isEmpty)
     XCTAssertEqual(model.sold, 1)
-    model.home()
+    model.confirmCompletion()
+    XCTAssertEqual(model.records.count, 1)
     model.focusMinutes = 40
     model.market = .evening
     model.start(.rest)
@@ -183,6 +184,53 @@ final class ShopAudioTests: XCTestCase {
     model.endEarly()
     XCTAssertFalse(model.audio.isPlaying)
     XCTAssertEqual(model.records.count, 1)
+  }
+
+  @MainActor func testExtendingFocusLetsChimeRingThenResumesMusicAndSchedulesNextOrders()
+    async throws
+  {
+    let name = "TinyShift.AudioSessionTest.\(UUID())"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let output = Output()
+    let clock = SessionClock {
+      MainActor.assumeIsolated { Date(timeIntervalSinceReferenceDate: 800_000_000 + output.time) }
+    }
+    let model = Model(
+      defaults: defaults, store: nil, allowSystemAlerts: false, clock: clock, soundOutput: output)
+    var chimes = 0
+    model.reminder.playCompletion = { chimes += 1 }
+    XCTAssertTrue(model.sound)
+    model.focusMinutes = 1
+    model.start(.focus)
+    output.time = 60
+    model.tick()
+    XCTAssertEqual(chimes, 1)
+    XCTAssertFalse(model.audio.isPlaying)
+    output.time = 63
+    model.tick()
+    XCTAssertTrue(model.audio.isPlaying)
+    XCTAssertNil(model.audio.nextWake)
+    XCTAssertEqual(output.lastStart, 63)
+    output.time = 68
+    model.tick()
+    XCTAssertNotNil(model.audio.nextWake)
+    output.time = 112.99
+    model.audio.advance()
+    XCTAssertEqual(output.events, [.sugarSnow, .sugarSnow, .tongs])
+    output.time = 120
+    model.tick()
+    XCTAssertEqual(model.sold, 2)
+    output.time = 428
+    model.tick()
+    XCTAssertEqual(model.sold, 7)
+    XCTAssertEqual(output.lastStart, 63)
+    XCTAssertNotNil(model.audio.nextWake)
+    XCTAssertEqual(chimes, 1)
+    model.confirmCompletion()
+    XCTAssertNil(model.audio.nextWake)
+    XCTAssertFalse(model.audio.isPlaying)
+    XCTAssertEqual(model.records.first?.duration, 428)
   }
 
   func testEveryBundledSoundDecodesAndHasHeadroom() throws {

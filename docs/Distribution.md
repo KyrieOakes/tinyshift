@@ -71,7 +71,7 @@
 | 验证安装包来源 | 无 Developer ID 时，微信收到的包可能在安装器出现前被拦截，安装后应用也可能遇到检查。仅可标为「未公证内测」，不能承诺双击即用。若无法核实来源、被判定有害或设备策略禁止，停止 |
 | 安装 | 优先当前用户域，禁止静默切换成全机安装或提权。若系统或设备管理策略要求授权，只使用 macOS 原生界面，用户可以取消。TinyShift 和开发者都不接触密码 |
 | 运行 | 计时、记录、音乐和统计不需要联网、通讯录、相册、摄像头、麦克风、辅助功能、屏幕录制、完全磁盘访问或桌面扫描权限 |
-| 提醒 | 需要系统横幅时说明用途并通过系统请求。拒绝后仍可计时、看应用内提醒和统计。若用户已拒绝，不重复诱导授权。横幅不显示销量、专注时长、未学习状态或历史记录 |
+| 提醒 | 需要系统横幅时说明用途并通过系统请求。拒绝后仍可计时、听完成音、看窗口内提醒和统计。若用户已拒绝，不重复诱导授权。系统横幅不显示模式、销量、专注时长、未学习状态或历史记录。点击只唤回本轮，结算须在窗口内确认 |
 | 正式外发 | 若要让不熟悉 Mac 的朋友顺利安装，推荐使用 Developer ID Application 签应用、Developer ID Installer 签最终安装包，提交 Apple 公证并附加票据。无需上架 App Store。签名、公证与用户数据继承分别验证 |
 
 参考 [Apple 的来源验证规则](https://support.apple.com/zh-cn/102445)、[分发签名与公证](https://developer.apple.com/documentation/security/resolving-common-notarization-issues)、[通知权限](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications) 与 [通知隐私建议](https://developer.apple.com/design/human-interface-guidelines/notifications)。

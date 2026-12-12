@@ -23,6 +23,7 @@ Art/StudyCard.png
 Art/Teatime.png
 Art/Tomato.png
 Art/WalkTops.png
+Sound/Completion.wav
 Sound/HandOver.wav
 Sound/Lamplight.m4a
 Sound/Paper.wav
