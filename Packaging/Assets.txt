@@ -11,6 +11,7 @@ Art/Frames.json
 Art/Glance.png
 Art/Goods.png
 Art/Greetings.png
+Art/MusicCovers.png
 Art/Neighbors.png
 Art/Notices.png
 Art/Puppets.png
@@ -23,10 +24,14 @@ Art/StudyCard.png
 Art/Teatime.png
 Art/Tomato.png
 Art/WalkTops.png
+Sound/CloudDrift.m4a
 Sound/Completion.wav
+Sound/CornerLatte.m4a
 Sound/HandOver.wav
 Sound/Lamplight.m4a
+Sound/MorningPages.m4a
 Sound/Paper.wav
 Sound/SugarSnow.m4a
 Sound/Tongs.wav
 Sound/Tray.wav
+Sound/WheatPath.m4a

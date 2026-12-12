@@ -36,8 +36,13 @@ struct Preview {
     let clip = section.map { TrialClip(market: market, section: $0, guest: animal) }
     let plan = clip?.plan ?? MarketPlan(minutes: minutes, seed: seed)
     let rest = arguments.contains("--rest")
+    let selected = value("music", "")
+    let track = BakerySound(rawValue: selected)
+    guard selected.isEmpty || track?.channel == .music else {
+      throw NSError(domain: "Unknown music track", code: 2)
+    }
     if arguments.contains("--soundtrack") {
-      let score = Soundtrack(market: market, plan: rest ? nil : plan)
+      let score = Soundtrack(market: market, plan: rest ? nil : plan, track: track)
       let encoder = JSONEncoder()
       encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
       FileHandle.standardOutput.write(try encoder.encode(score))
@@ -71,7 +76,7 @@ struct Preview {
       let length = Double(count) / fps
       let end = clip.map { $0.start + $0.length } ?? plan.duration
       try ProofAudio.write(
-        Soundtrack(market: market, plan: rest ? nil : plan),
+        Soundtrack(market: market, plan: rest ? nil : plan, track: track),
         start: start, duration: length, end: end, to: URL(fileURLWithPath: file))
       return
     }

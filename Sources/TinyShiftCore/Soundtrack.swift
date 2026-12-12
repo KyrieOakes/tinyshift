@@ -14,17 +14,35 @@ public enum SoundChannel: String, CaseIterable, Sendable {
 public enum BakerySound: String, CaseIterable, Codable, Sendable {
   case sugarSnow = "SugarSnow"
   case lamplight = "Lamplight"
+  case morningPages = "MorningPages"
+  case wheatPath = "WheatPath"
+  case cornerLatte = "CornerLatte"
+  case cloudDrift = "CloudDrift"
   case tongs = "Tongs"
   case tray = "Tray"
   case paper = "Paper"
   case handOver = "HandOver"
 
-  public var channel: SoundChannel {
+  /// Covers occupy a 3 × 2 sheet, numbered left to right from the top left.
+  public var musicInfo: (title: String, style: String, cover: Int)? {
     switch self {
-    case .sugarSnow, .lamplight: return .music
-    case .tongs, .tray, .paper, .handOver: return .effects
+    case .sugarSnow: return ("糖霜初雪", "圣诞八音盒", 0)
+    case .lamplight: return ("窗边暖灯", "圣诞小夜曲", 1)
+    case .morningPages: return ("窗台晨光", "轻柔钢琴", 2)
+    case .wheatPath: return ("麦田小径", "木吉他指弹", 3)
+    case .cornerLatte: return ("街角拿铁", "轻爵士", 4)
+    case .cloudDrift: return ("云朵慢行", "环境音乐", 5)
+    case .tongs, .tray, .paper, .handOver: return nil
     }
   }
+
+  public static let playlist = allCases.filter { $0.musicInfo != nil }
+
+  public static func theme(for market: Market) -> BakerySound {
+    market == .spring ? .sugarSnow : .lamplight
+  }
+
+  public var channel: SoundChannel { musicInfo == nil ? .effects : .music }
 
   public var fileExtension: String { channel == .music ? "m4a" : "wav" }
 }
@@ -48,8 +66,12 @@ public struct Soundtrack: Equatable, Encodable, Sendable {
   public let music: BakerySound
   public let cues: [SoundCue]
 
-  public init(market: Market, plan: MarketPlan?) {
-    music = market == .spring ? .sugarSnow : .lamplight
+  public init(market: Market, plan: MarketPlan?, track: BakerySound? = nil) {
+    if let track, track.channel == .music {
+      music = track
+    } else {
+      music = BakerySound.theme(for: market)
+    }
     guard let plan else {
       cues = []
       return

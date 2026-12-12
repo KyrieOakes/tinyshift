@@ -40,6 +40,27 @@ final class SoundtrackTests: XCTestCase {
   func testJustMusicAndCounterEffects() {
     XCTAssertEqual(SoundChannel.allCases, [.music, .effects])
     XCTAssertEqual(
-      Set(BakerySound.allCases), [.sugarSnow, .lamplight, .tongs, .tray, .paper, .handOver])
+      Set(BakerySound.allCases.filter { $0.channel == .effects }),
+      [.tongs, .tray, .paper, .handOver])
+  }
+
+  func testPlaylistChoicesHaveUniqueNamesAndNeverChangeOrders() {
+    let choices = BakerySound.playlist
+    XCTAssertEqual(
+      choices, [.sugarSnow, .lamplight, .morningPages, .wheatPath, .cornerLatte, .cloudDrift])
+    XCTAssertEqual(Set(choices.compactMap { $0.musicInfo?.title }).count, choices.count)
+    XCTAssertEqual(choices.compactMap { $0.musicInfo?.cover }, Array(0..<6))
+    let plan = MarketPlan(minutes: 40, seed: 11)
+    for market in Market.allCases {
+      let original = Soundtrack(market: market, plan: plan)
+      XCTAssertEqual(Soundtrack(market: market, plan: plan, track: .tongs), original)
+      for song in choices {
+        let changed = Soundtrack(market: market, plan: plan, track: song)
+        XCTAssertEqual(changed.music, song)
+        XCTAssertEqual(changed.cues, original.cues)
+        XCTAssertTrue(Soundtrack(market: market, plan: nil, track: song).cues.isEmpty)
+        XCTAssertFalse(song.musicInfo?.style.isEmpty ?? true)
+      }
+    }
   }
 }

@@ -7,6 +7,12 @@ import TinyShiftCore
 struct SoundMix: Equatable {
   var music = true
   var effects = true
+  // nil follows the current scene. Only music assets are valid preferences.
+  private var preferredTrack: BakerySound?
+  var track: BakerySound? {
+    get { preferredTrack }
+    set { preferredTrack = newValue?.channel == .music ? newValue : nil }
+  }
   private var audibleVolume = Soundtrack.defaultVolume
   private var muted = false
   var volume: Double {
@@ -22,6 +28,7 @@ struct SoundMix: Equatable {
   init(defaults: UserDefaults) {
     music = defaults.object(forKey: "shop.music") as? Bool ?? true
     effects = defaults.object(forKey: "shop.effects") as? Bool ?? true
+    track = defaults.string(forKey: "shop.track").flatMap(BakerySound.init(rawValue:))
     volume = defaults.object(forKey: "shop.volume") as? Double ?? Soundtrack.defaultVolume
     muted = muted || defaults.bool(forKey: "shop.muted")
   }
@@ -29,6 +36,7 @@ struct SoundMix: Equatable {
   func save(in defaults: UserDefaults) {
     defaults.set(music, forKey: "shop.music")
     defaults.set(effects, forKey: "shop.effects")
+    defaults.set(track?.rawValue, forKey: "shop.track")
     defaults.set(audibleVolume, forKey: "shop.volume")
     defaults.set(muted, forKey: "shop.muted")
   }
@@ -49,10 +57,12 @@ struct SoundMix: Equatable {
   func stop(_ channel: SoundChannel)
 }
 
-/// Lazily open only the enabled sounds. One streaming player loops the current
-/// theme. The tiny one-shots never overlap with another instance of themselves.
+/// Keep one loop and briefly retain the outgoing player during a song change.
+/// A second switch cuts the previous fade short instead of accumulating players.
 @MainActor final class DeviceAudio: SoundOutput {
   private var players: [BakerySound: AVAudioPlayer] = [:]
+  private var outgoing: AVAudioPlayer?
+  private var retiring: Task<Void, Never>?
 
   func play(_ sound: BakerySound, from seconds: Double, gain: Float) {
     let music = sound.channel == .music
@@ -63,7 +73,25 @@ struct SoundMix: Equatable {
     player.numberOfLoops = music ? -1 : 0
     player.currentTime = max(0, seconds).truncatingRemainder(dividingBy: player.duration)
     player.volume = music ? 0 : gain
-    if player.play(), music { player.setVolume(gain, fadeDuration: Soundtrack.fadeIn) }
+    if player.play(), music {
+      if let previous = players.keys.first(where: { $0.channel == .music && $0 != sound }) {
+        clearOutgoing()
+        outgoing = players.removeValue(forKey: previous)
+        outgoing?.setVolume(0, fadeDuration: 0.24)
+        retiring = Task { [weak self] in
+          do { try await Task.sleep(for: .milliseconds(260)) } catch { return }
+          self?.clearOutgoing()
+        }
+      }
+      player.setVolume(gain, fadeDuration: Soundtrack.fadeIn)
+    }
+  }
+
+  private func clearOutgoing() {
+    retiring?.cancel()
+    retiring = nil
+    outgoing?.stop()
+    outgoing = nil
   }
 
   func fade(_ channel: SoundChannel, to gain: Float, duration: Double) {
@@ -72,12 +100,10 @@ struct SoundMix: Equatable {
     }
   }
   func stop(_ channel: SoundChannel) {
+    if channel == .music { clearOutgoing() }
     for (cue, player) in players where cue.channel == channel {
       player.stop()
-    }
-    if channel == .music {
-      players.removeValue(forKey: .sugarSnow)
-      players.removeValue(forKey: .lamplight)
+      if channel == .music { players.removeValue(forKey: cue) }
     }
   }
 }
@@ -134,7 +160,7 @@ struct SoundMix: Equatable {
     for channel in SoundChannel.allCases { output?.stop(channel) }
     fading = false
     if mix.gain(.music) > 0 {
-      output?.play(run.score.music, from: now, gain: mix.gain(.music))
+      output?.play(mix.track ?? run.score.music, from: now, gain: mix.gain(.music))
     }
     advance()
   }
@@ -148,15 +174,18 @@ struct SoundMix: Equatable {
       stop()
       return
     }
+    let track = mix.track ?? run.score.music
+    let switched = track != (previous.track ?? run.score.music)
     for channel in SoundChannel.allCases {
       let gain = mix.gain(channel)
       let old = previous.gain(channel)
-      guard gain != old else { continue }
+      let changeSong = channel == .music && switched && gain > 0
+      guard gain != old || changeSong else { continue }
       if gain == 0 {
         output?.stop(channel)
-      } else if channel == .music && old == 0 {
+      } else if channel == .music && (old == 0 || changeSong) {
         fading = false
-        output?.play(run.score.music, from: now, gain: gain)
+        output?.play(track, from: now, gain: gain)
       } else if channel != .music || !fading {
         output?.fade(channel, to: gain, duration: 0.045)
       }

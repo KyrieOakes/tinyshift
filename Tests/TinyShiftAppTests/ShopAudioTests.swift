@@ -233,7 +233,77 @@ final class ShopAudioTests: XCTestCase {
     XCTAssertEqual(model.records.first?.duration, 428)
   }
 
+  @MainActor func testSongPreferenceHasAStableFallbackAndSurvivesRestart() throws {
+    let name = "TinyShift.PlaylistTest.\(UUID())"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    XCTAssertNil(SoundMix(defaults: defaults).track)
+    for invalid in ["Tongs", "Missing"] {
+      defaults.set(invalid, forKey: "shop.track")
+      XCTAssertNil(SoundMix(defaults: defaults).track)
+    }
+    let model = Model(defaults: defaults, store: nil, allowSystemAlerts: false)
+    model.mix.track = .cornerLatte
+    let again = Model(defaults: defaults, store: nil, allowSystemAlerts: false)
+    XCTAssertEqual(again.mix.track, .cornerLatte)
+    again.mix.track = nil
+    XCTAssertNil(SoundMix(defaults: defaults).track)
+    XCTAssertNil(defaults.object(forKey: "shop.track"))
+    again.mix.track = .tray
+    XCTAssertNil(again.mix.track)
+  }
+
+  @MainActor func testLiveSongChangeKeepsOrderClockAndHonorsMuteAndPause() async {
+    let output = Output()
+    var mix = SoundMix()
+    let audio = ShopAudio(output: output, mix: mix)
+    defer { audio.stop() }
+    let plan = MarketPlan(minutes: 1, seed: 71)
+    audio.play(market: .spring, plan: plan, until: 60) { output.time }
+    mix.track = .sugarSnow
+    audio.setMix(mix)
+    XCTAssertEqual(output.events, [.sugarSnow])
+    output.time = plan.orders[0].grip(0) - 0.1
+    mix.track = .morningPages
+    audio.setMix(mix)
+    XCTAssertEqual(output.lastStart, output.time)
+    output.time += 0.12
+    audio.advance()
+    mix.track = .wheatPath
+    audio.setMix(mix)
+    XCTAssertEqual(output.events, [.sugarSnow, .morningPages, .tongs, .wheatPath])
+    mix.music = false
+    audio.setMix(mix)
+    mix.track = .cloudDrift
+    audio.setMix(mix)
+    XCTAssertTrue(output.stopped.contains(.music))
+    XCTAssertEqual(output.events.last, .wheatPath)
+    mix.music = true
+    audio.setMix(mix)
+    XCTAssertEqual(output.lastStart, output.time)
+    XCTAssertEqual(output.events.last, .cloudDrift)
+    audio.stop()
+    mix.track = .cornerLatte
+    audio.setMix(mix)
+    XCTAssertEqual(output.events.last, .cloudDrift)
+    audio.play(market: .evening, plan: nil, until: 120) { output.time }
+    XCTAssertEqual(output.events.last, .cornerLatte)
+    mix.toggleMute()
+    audio.setMix(mix)
+    mix.track = nil
+    audio.setMix(mix)
+    XCTAssertTrue(output.stopped.contains(.music))
+    mix.toggleMute()
+    audio.setMix(mix)
+    XCTAssertEqual(output.events.last, .lamplight)
+    XCTAssertEqual(output.lastStart, output.time)
+  }
+
   func testEveryBundledSoundDecodesAndHasHeadroom() throws {
+    let secondsByTrack: [BakerySound: Double] = [
+      .sugarSnow: 122.88, .lamplight: 143.36, .morningPages: 163.840,
+      .wheatPath: 147.456, .cornerLatte: 138.240, .cloudDrift: 163.840,
+    ]
     for sound in BakerySound.allCases {
       let url = try XCTUnwrap(SoundLibrary.url(for: sound))
       let file = try AVAudioFile(forReading: url)
@@ -241,7 +311,8 @@ final class ShopAudioTests: XCTestCase {
       XCTAssertEqual(file.processingFormat.channelCount, sound.channel == .music ? 2 : 1)
       let seconds = Double(file.length) / file.processingFormat.sampleRate
       if sound.channel == .music {
-        XCTAssertEqual(seconds, sound == .sugarSnow ? 122.88 : 143.36, accuracy: 0.001)
+        XCTAssertEqual(seconds, try XCTUnwrap(secondsByTrack[sound]), accuracy: 0.001)
+        XCTAssertEqual(file.length % 1024, 0)
       } else {
         XCTAssertTrue((0.4...1).contains(seconds))
       }

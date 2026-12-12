@@ -1,4 +1,4 @@
-"""Bake TinyShift's Christmas music, counter effects and completion cue offline on macOS.
+"""Bake TinyShift's six music loops, counter effects and completion cue offline on macOS.
 
 Only NumPy and the system AAC encoder are needed. The app reads the finished
 assets, never the synthesis code. No third-party samples or network calls.
@@ -15,6 +15,7 @@ import wave
 import numpy as np
 
 from carols import CHORDS, EVENING, SPRING
+from cafe_scores import SONGS
 
 SOUND = Path(__file__).resolve().parents[1] / "Sources/BakeryScene/Resources/Sound"
 RATE = 48000
@@ -203,12 +204,192 @@ def score(evening):
     return level(room(bus, 2.0 if evening else 1.62, .27), -23.6 if evening else -23.0)
 
 
-def music(destination, evening):
-    name = "Lamplight" if evening else "SugarSnow"
+@lru_cache(maxsize=112)
+def instrument(voice, key):
+    """Original struck, plucked and sustained sounds. Cache pitches for offline use only."""
+    hz = 440 * 2 ** ((key - 69) / 12)
+    length = {"ivory": 4.8, "nylon": 2.85, "keys": 3.2, "wood": 1.95, "air": 8.75}[voice]
+    t = seconds(length)
+    rng = RNG(1777 + 108 * key + len(voice))
+    phase = TAU * hz * t
+    register = np.clip((320 / hz) ** .24, .64, 1.3)
+    if voice == "air":
+        # Small stereo differences come from separately panned chord tones.
+        # A slow swell lets one harmony overlap the next without clicks.
+        wave = np.zeros_like(t)
+        for rate, level_ in [(1, .5), (1.0021, .26), (.9974, .28), (2.001, .135),
+                             (3.004, .067), (4.99, .021)]:
+            drift = .19 * np.sin(TAU * rng.uniform(.09, .26) * t)
+            wave += level_ * np.sin(phase * rate + drift + rng.uniform(-3, 3))
+        wave *= (.84 + .16 * np.sin(1.45 * t + rng.uniform(-3, 3)))
+        return (wave * envelope(t, length, 1.68, 4.8) * register).astype(np.float32)
+    if voice == "keys":
+        # The tine is bright only at the attack. A slow tremolo opens the sustain.
+        mod = (.1 + .67 * np.exp(-6 * t)) * np.sin(phase * 2.002)
+        wave = (.82 * np.sin(phase + mod) + .18 * np.sin(phase * .9983 + mod)
+                + .17 * np.sin(phase * 2.001) * np.exp(-4 * t))
+        wave *= (.93 + .07 * np.sin(TAU * 3.7 * t)) * np.exp(-t / (.77 * register))
+        attack = .009
+    elif voice == "nylon":
+        # A short initial pitch bend, string nodes and a resonant wooden body.
+        wave = np.zeros_like(t)
+        point = rng.uniform(.165, .225)
+        bent = phase + .108 * (1 - np.exp(-43 * t))
+        for k in range(1, 14):
+            weight = np.sin(k * np.pi * point) / (np.sin(np.pi * point) * k ** 1.42)
+            body = 1 + .35 * np.exp(-((hz * k - 200) / 43) ** 2)
+            life = .77 * register / (1 + .31 * (k - 1))
+            wave += weight * body * np.sin(bent * k * (1 + k * k * .000011)) * np.exp(-t / life)
+        attack = .0038
+    elif voice == "wood":
+        bent = phase + .3 * (1 - np.exp(-23 * t))
+        wave = (np.sin(bent) + .77 * np.sin(bent * 2.001) * np.exp(-1.95 * t)
+                + .32 * np.sin(bent * 3.002) * np.exp(-4 * t))
+        wave *= np.exp(-t * 2.33)
+        attack = .016
+    else:
+        # A close-miked upright, with soft unisons and shorter high partials.
+        wave = np.zeros_like(t)
+        for k, weight in enumerate([1, .41, .176, .12, .063, .035, .024, .013], 1):
+            base = phase * k * (1 + .000073 * k * k)
+            phase0 = rng.uniform(-.9, .9)
+            pair = .69 * np.sin(base + phase0) + .31 * np.sin(base * 1.00135 - phase0)
+            fall = (1 + .49 * (k - 1)) / (1.09 * register)
+            wave += weight * pair * (.79 * np.exp(-t * fall) + .21 * np.exp(-t * fall * 3.1))
+        attack = .010
+    onset = seconds(.18)
+    finger = noise(onset, rng, 160, 3100 if voice == "nylon" else 1450)
+    wave[:len(onset)] += (.108 if voice == "nylon" else .046) * finger * np.exp(-onset * 51)
+    return (wave * envelope(t, length, attack, .35) * register).astype(np.float32)
+
+
+@lru_cache(maxsize=16)
+def brush(stroke, variation):
+    rng = RNG(900 + variation)
+    t = seconds(.69)
+    if stroke == "kick":
+        pulse = np.sin(TAU * (58 * t + .78 * (1 - np.exp(-42 * t))))
+        return (pulse * np.exp(-13 * t) * envelope(t, .69, .006, .15)).astype(np.float32)
+    if stroke == "swish":
+        sweep = noise(t, rng, 580, 4100) * envelope(t, .69, .23, .45)
+        return (.75 * sweep + .25 * np.roll(sweep, 41)).astype(np.float32)
+    return (noise(t, rng, 1000, 6100) * np.exp(-21 * t)
+            * envelope(t, .69, .013, .13)).astype(np.float32)
+
+
+def cafe_score(name):
+    song = SONGS[name]
+    length = round(8 * len(song.phrases) * song.bar * RATE)
+    assert length % 1024 == 0  # no partial AAC frame at the wrap
+    bus = np.zeros((length, 2), dtype=np.float32)
+    rng = RNG(song.seed)
+    for section, (sheet, power) in enumerate(zip(song.phrases, song.dynamics, strict=True)):
+        lines = sheet.strip().splitlines()
+        assert len(lines) == 8
+        for bar, line in enumerate(lines):
+            chord, *melody = line.split()
+            assert len(melody) == song.slots
+            start = song.bar * (section * 8 + bar)
+            beat = song.bar / song.slots
+            root, low, mid, top = (pitch(k) + song.shift for k in song.chords[chord].split())
+
+            def note(voice, key, grid, gain, pan=0, hold=None):
+                swing = .19 if name == "CornerLatte" and int(grid) % 2 == 1 else 0
+                at = start + (grid + swing) * beat + rng.uniform(-.010, .010)
+                sound = instrument(voice, key)
+                if hold is not None and hold < len(sound) / RATE:
+                    # Dampen the string or release the key before the next change.
+                    sound = sound[:round(hold * RATE)].copy()
+                    fade = min(len(sound), round(.18 * RATE))
+                    sound[-fade:] *= np.linspace(1, 0, fade) ** 2
+                add(bus, sound, at, gain * power * rng.uniform(.927, 1.068), pan)
+
+            def tune(voice, gain, pan, duration):
+                for i, key in enumerate(melody):
+                    if key == "-":
+                        continue
+                    accent = 1 if i == 0 else .91 if i % 2 == 0 else .75
+                    note(voice, pitch(key) + song.shift, i, gain * accent, pan, duration)
+
+            if name == "MorningPages":
+                # Wavering three-beat accompaniment, opening up in the middle eight.
+                tune("ivory", .88, .14, 2.12)
+                note("ivory", root, .025, .33, -.24, 2.33)
+                if section in (0, 4, 7):
+                    for i, key in enumerate([low, mid, top]):
+                        note("ivory", key, 1.96 + .073 * i, .235, -.13 + .075 * i, 1.72)
+                    if bar % 2 == 0:
+                        note("ivory", mid, 4.11, .168, -.28, 1.22)
+                else:
+                    for i, key in enumerate([low, mid, top, mid, low]):
+                        if i == 4 and bar % 2 == 1:
+                            continue
+                        note("ivory", key, 1 + i + .036 * (i % 2), .20 + .056 * (i == 2),
+                             -.23 + .054 * i, 1.61)
+                    if section in (2, 5) and bar in (0, 2, 4, 6):
+                        note("ivory", root + 12, 3.04, .26, -.17, 1.32)
+                if section in (3, 5, 6) and bar in (1, 3, 6):
+                    note("ivory", top + 12, 4.15, .19, .36, 1.55)
+            elif name == "WheatPath":
+                tune("nylon", .90, .23, 1.47)
+                note("nylon", root, .015, .50, -.20, 1.54)
+                # Alternate the thumb between the root and an open lower string.
+                fingers = [(1, mid), (2, low), (3, top), (4, low), (5, mid), (7, low)]
+                if section in (1, 3, 5):
+                    fingers = [(1, low), (2, mid), (3, low), (4, root), (5, top), (6, mid)]
+                for step, key in fingers:
+                    if step >= 5 and bar in (3, 7):
+                        continue
+                    gain = .29 if step != 4 else .37
+                    note("nylon", key, step, gain, -.30 + .023 * step, 1.22)
+                if section in (1, 2, 4):
+                    note("wood", root, .054, .175, 0, 1.12)
+                    if bar % 2 == 0:
+                        for j, key in enumerate([low, mid, top]):
+                            note("nylon", key, 5.02 + .049 * j, .156, .37, .62)
+                if bar == 7 and section in (0, 2, 3):
+                    note("nylon", top + 12, 5.22, .205, -.25, 1.56)
+            elif name == "CornerLatte":
+                tune("keys", .76, .13, 1.34)
+                note("wood", root, .023, .54, -.10, 1.45)
+                note("wood", root + (7 if bar % 2 == 0 else 12), 4.05, .34, -.10, 1.04)
+                strokes = [(1, .82), (4, .67)] if bar % 2 == 0 else [(0, .95), (5, .58)]
+                if section == 2:
+                    strokes = [(0, .64), (3, .73), (6, .51)]
+                for step, hold in strokes:
+                    for i, key in enumerate([low, mid, top]):
+                        note("keys", key, step + .036 * i, .246, -.29 + .048 * i, hold)
+                # Soft heel and brush, no bright cymbal or counter bell.
+                for hit in (0, 4):
+                    add(bus, brush("kick", 0), start + hit * beat, .18 * power, -.055)
+                for hit in (2, 6):
+                    if section == 5 and bar > 5:
+                        continue
+                    at = start + hit * beat + rng.uniform(-.007, .011)
+                    add(bus, brush("swish", bar % 4), at - .143, .030 * power, -.26)
+                    add(bus, brush("tap", bar % 4), at, .072 * power, .23)
+            else:
+                # Long overlapping swells. Two sides answer at different delays.
+                for key, grid, weight, pan in [(root, -.82, .21, -.09), (low, -.64, .19, -.54),
+                                               (mid, -.33, .176, .49), (top, -.22, .118, .07)]:
+                    note("air", key, grid, weight, pan)
+                for i, key in enumerate(melody):
+                    if key == "-":
+                        continue
+                    n = pitch(key)
+                    note("ivory", n, i, .29, .10)
+                    note("keys", n, i + 1.47, .082, -.54)
+                    note("keys", n, i + 3.0, .039, .48)
+                if section in (1, 2) and bar % 2 == 0:
+                    note("air", mid + 12, 2.18, .065, -.13)
+    mixed = room(bus, song.tail, song.wet)
+    return level(mixed, -23.3, .55)
+
+
+def encode_music(destination, name, data):
     with tempfile.TemporaryDirectory() as staging:
         source = Path(staging) / (name + ".wav")
         encoded = Path(staging) / (name + ".m4a")
-        data = score(evening)
         write(source, data)
         subprocess.run(["/usr/bin/afconvert", "-f", "m4af", "-d", "aac", "-b", "128000",
                         "-q", "127", str(source), str(encoded)], check=True)
@@ -286,7 +467,7 @@ def completion(destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--only", choices=("music", "sounds", "completion"))
+    parser.add_argument("--only", choices=("music", "sounds", "completion", "carols", "cafe", *SONGS))
     parser.add_argument("--output", type=Path, default=SOUND)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -294,9 +475,12 @@ def main():
         completion(args.output)
     if args.only in (None, "sounds"):
         sounds(args.output)
-    if args.only in (None, "music"):
+    if args.only in (None, "music", "carols"):
         for evening in (False, True):
-            music(args.output, evening)
+            encode_music(args.output, "Lamplight" if evening else "SugarSnow", score(evening))
+    for name in SONGS:
+        if args.only in (None, "music", "cafe", name):
+            encode_music(args.output, name, cafe_score(name))
 
 
 if __name__ == "__main__":

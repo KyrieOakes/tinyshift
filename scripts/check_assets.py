@@ -51,7 +51,16 @@ def main() -> None:
             assert body[6] > body[4] and body[7] < body[5], (name, "shoulder")
     # Notices are SwiftUI portraits split vertically at the midpoint.
     count += check_atlas("Notices", [[0, 0, 887, 887], [887, 0, 1774, 887]])
-    expected = set(recipes) | {"AppIcon", "Spring", "Evening", "StudyCard", "RestCard", "Notices"}
+    # The music panel uses six full-bleed, opaque square covers in reading order.
+    with Image.open(ART / "MusicCovers.png") as covers:
+        assert covers.size == (1536, 1024) and covers.mode == "RGB"
+        tiles = np.asarray(covers).reshape(2, 512, 3, 512, 3).transpose(0, 2, 1, 3, 4)
+        assert np.all(tiles.std(axis=(2, 3)).max(axis=2) > 12), "blank music cover"
+        assert len({tile.tobytes() for row in tiles for tile in row}) == 6, "duplicate music cover"
+        count += 6
+    expected = set(recipes) | {
+        "AppIcon", "Spring", "Evening", "StudyCard", "RestCard", "Notices", "MusicCovers",
+    }
     actual = {file.stem for file in ART.glob("*.png")}
     assert expected <= actual, f"Missing images: {expected - actual}"
     assert len(list((ROOT / "docs/references").glob("*.png"))) == 2

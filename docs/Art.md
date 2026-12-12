@@ -6,6 +6,23 @@
 
 下面保留实际生成提示词，便于复核和重新制作。同一提示词的结果可能不同，新图需要重新标定。
 
+## MusicCovers.png
+
+内置 ImageGen 生成了一张完整的封面图集，应用资源位于 `Sources/BakeryScene/Resources/Art/MusicCovers.png`。按从左到右、从上到下的顺序，六格分别对应《糖霜初雪》《窗边暖灯》《窗台晨光》《麦田小径》《街角拿铁》《云朵慢行》。每格 512 × 512，曲名和风格由 SwiftUI 绘制，界面只取每格内部区域，避免边缘串色。
+
+```text
+Use case: illustration-story
+Asset type: ONE unified regular texture atlas called MusicCovers, for a SwiftUI bakery music shelf. A single opaque 1536 × 1024 landscape 3:2 picture, exactly 3 equal columns by 2 equal rows. Six adjacent square scenes, each 512 × 512. This must be usable as a texture sheet: panels butt against one another precisely at x=512, x=1024 and y=512, full bleed, no gaps, no rounded corners, no printed dividers, no margins, no framing. NO text, NO letters, NO numbers, NO UI anywhere.
+Primary request: create one polished matching collection of miniature handcrafted storybook scenes for the soft warm world of a little European animal bakery. Think high-end stop motion diorama photography, tiny rounded shapes, wood and felt textures, warm soft rim light, depth of field and atmospheric light, soft bokeh, exquisite tangible detail. Very simple and readable even as a tiny thumbnail. Rich pleasing but gentle colors. Each square has ONE clearly recognizable, big centered hero silhouette in its central 68%, allowing a light crop all around. No subjects cross boundaries. No human figures. No fox or rabbit needed. Every image has a distinctive overall color, matching the same crafted miniature aesthetic.
+TOP LEFT - frosty mint blue and cranberry red. A large round crystal snow globe on a red wooden music box base, inside a little sugar-dusted Christmas pine tree with golden star, tiny snowflakes, dreamy snowy mint background, soft fairy lights.
+TOP MIDDLE - deep warm claret, plum and amber. A single glowing old-fashioned copper lantern on a bakery window sill, a sprig of evergreen with red berries close to it and a soft golden snowy village out of focus behind blue night glass.
+TOP RIGHT - blush peach, buttercream and apricot. A charming small upright honey-wood piano, iconic white and black keys clearly visible, by a bright sunlit window, little pink blossoms in a vase on the top, gentle morning rays through cream curtains.
+BOTTOM LEFT - honey gold and fresh leaf green. A caramel acoustic classical guitar with a round dark sound hole leaning diagonally against a straw bale beside a narrow country path through a golden wheat field, sunlit blue sky. Show the guitar body prominently.
+BOTTOM MIDDLE - warm cafe mocha with deep sage teal accents. A cozy large glazed deep teal ceramic cup of milky coffee with crisp white heart latte art on a matching saucer, next to a tiny buttery croissant. Elegant three-quarter view slightly from above, blurred amber cafe lights.
+BOTTOM RIGHT - periwinkle, lavender and midnight indigo. Dreamy large luminous pale yellow crescent moon nestled in fluffy felt clouds in a soft blue lilac twilight sky, three tiny golden stars, faint mist.
+Keep motifs large, beautifully legible and centered. Gridded texture sprite sheet only. No extra rows or columns, no text or signs.
+```
+
 ## Spring.png
 
 参考图为 spring-market。
