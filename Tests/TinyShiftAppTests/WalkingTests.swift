@@ -1,0 +1,71 @@
+import Foundation
+import TinyShiftCore
+import XCTest
+
+@testable import BakeryScene
+
+final class WalkingTests: XCTestCase {
+  func testEachVisitStaysVisibleEvenWhenTheNextOrderBegins() {
+    for minutes in [1, 2, 3, 5, 20, 40, 45, 120] {
+      for seed in 0..<12 {
+        let plan = MarketPlan(minutes: minutes, seed: UInt64(seed))
+        for market in Market.allCases {
+          let visits = plan.orders.indices.map { Visit(plan: plan, index: $0, market: market) }
+          XCTAssertEqual(visits.count, plan.orders.count)
+          for (i, v) in visits.enumerated() {
+            XCTAssertLessThan(v.entry, v.atLine)
+            XCTAssertLessThan(v.atLine, v.stepUp)
+            XCTAssertLessThan(v.stepUp, v.atCounter)
+            XCTAssertLessThan(v.atCounter, v.order.start)
+            XCTAssertEqual(v.leg(at: v.order.start), .counter)
+            XCTAssertEqual(v.leg(at: v.order.delivery - 0.001), .counter)
+            XCTAssertEqual(v.leg(at: v.order.delivery), .carrying)
+            XCTAssertEqual(v.leg(at: v.gone - 0.001), .carrying)
+            XCTAssertNil(v.leg(at: v.gone))
+            XCTAssertGreaterThan(v.entrance.from.point.x, 1585 + 200)
+            XCTAssertLessThan(v.exit.to.point.x, -250)
+            XCTAssertEqual(v.entrance.to.point, v.approach.from.point)
+            XCTAssertEqual(v.approach.to.point, v.exit.from.point)
+            if i > 0 {
+              XCTAssertLessThan(visits[i - 1].entry, v.entry)
+              XCTAssertLessThan(visits[i - 1].stepUp, v.atLine)
+              XCTAssertGreaterThan(v.stepUp, visits[i - 1].depart)
+            }
+          }
+          let last = visits.last!
+          let closing = plan.duration - 11
+          XCTAssertEqual(visits.filter { $0.leg(at: closing) != nil }.map(\.index), [last.index])
+          XCTAssertEqual(
+            visits.filter { $0.leg(at: plan.duration) != nil }.map(\.index), [last.index])
+          XCTAssertTrue(visits.allSatisfy { $0.leg(at: last.gone) == nil })
+        }
+      }
+    }
+  }
+
+  func testPlantDoesNotSlideAndGaitIsContinuous() {
+    for who in Guest.allCases {
+      let a = Walk.Mark(point: CGPoint(x: 1840, y: 696), scale: 0.74)
+      let b = Walk.Mark(point: CGPoint(x: 1116, y: 748), scale: 0.91)
+      let walk = Walk(who, from: a, to: b)
+      XCTAssertEqual(walk.sample(-1).mark.point, a.point)
+      XCTAssertEqual(walk.sample(walk.duration + 1).mark.point, b.point)
+      for k in 0...walk.steps {
+        let time = Double(k) * walk.stepSeconds
+        let stationary = 1 - k % 2
+        let before = walk.sample(time + walk.stepSeconds * 0.05)
+        let middle = walk.sample(time + walk.stepSeconds * 0.50)
+        let after = walk.sample(time + walk.stepSeconds * 0.95)
+        XCTAssertEqual(before.feet[stationary].ground, after.feet[stationary].ground)
+        XCTAssertEqual(middle.feet[stationary].height, 0)
+        XCTAssertGreaterThan(middle.feet[k % 2].height, 0)
+        for i in 0...1 {
+          let a = walk.sample(time - 0.00001).feet[i]
+          let b = walk.sample(time + 0.00001).feet[i]
+          XCTAssertEqual(a.ground.x, b.ground.x, accuracy: 0.01)
+          XCTAssertEqual(a.ground.y, b.ground.y, accuracy: 0.01)
+        }
+      }
+    }
+  }
+}

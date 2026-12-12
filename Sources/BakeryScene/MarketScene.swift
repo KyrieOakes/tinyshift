@@ -8,6 +8,7 @@ import TinyShiftCore
   let art = ArtBook()
   let market: Market
   let plan: MarketPlan?
+  let visits: [Visit]
   var dusk: Bool { market == .evening }
   var time = 0.0
   public var reducedMotion = false
@@ -20,6 +21,11 @@ import TinyShiftCore
   public init(market: Market, plan: MarketPlan?) {
     self.market = market
     self.plan = plan
+    if let plan {
+      visits = plan.orders.indices.map { Visit(plan: plan, index: $0, market: market) }
+    } else {
+      visits = []
+    }
     super.init(size: Self.artSize)
     self.scaleMode = .fill
     self.backgroundColor = .clear
@@ -47,6 +53,7 @@ import TinyShiftCore
       visitors(plan, frame)
     } else {
       resting()
+      if !dusk && !reducedMotion { fountain() }
     }
     if !reducedMotion { petals() }
     for i in used..<sprites.count { sprites[i].isHidden = true }

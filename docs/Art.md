@@ -140,3 +140,51 @@ Use case: promotional illustration. Make ONE full-bleed SQUARE illustration with
 ```text
 Use case: logo-brand. Create one beautifully legible iconic rounded macOS application icon based on this illustration. ONLY an icon, a soft teal mint-green dimensional rounded squircle tile seen perfectly front on, centered and large with generous transparent exterior margins, stylized sculpted silhouette of a cute baby orange fox head wearing a golden croissant on its head like a hat. One small green leaf on top. Tiny glossy dark eyes, adorable big cream cheeks, round triangular ears, tiny dark brown nose and smile, pale rosy details, frosted tactile soft fur, plush toy character recognizable as the fox from this reference. Make large graphic forms, delightful readable even as a very small icon, beautiful clean rounded padded corners, gentle studio bounce and high highlights, high visual contrast. Icon centered with even small transparent margin around it. No numbers, no text, no mascots other than the fox. True transparent alpha outside the rounded mint tile. No frame. Square canvas.
 ```
+
+## BunnyService.png
+
+参考图为 Bunny。
+
+```text
+Use case: production animation key pose asset sheet refinement. Edit the uploaded sprite sheet for a little plush ivory lop-eared rabbit working in a bakery. Keep EXACTLY the same charming character, lighting, facial features, red gingham headscarf, cream jumper, honey yellow apron, delicate white embroidery and very tactile fuzzy details. New poses for a sequential single action. Return a square transparent PNG, strict invisible grid of THREE columns, THREE rows, 9 distinct fully isolated waist-up sprites, always the same size, identical camera shape and consistent head size and waist baseline as the input. Characters never touch each other, leave transparent margins. Facing slightly to our RIGHT in three-quarter view, no floor or shadows. No table, no food or other characters. All paper bags are identical little brown bakery bags with one small dark brown diagonal wheat motif just like in the input, width about 1/3 of the cell. Well-defined shiny, happy onyx eyes in every frame except the last.
+ROW 1. All three progressively looking down at the bag. (1) Lifting a FLAT folded paper bag from below with both paws at waist. (2) Holding an upright half-open paper bag, gently spreading the top edges. (3) Fully open empty bag, one paw on the edge, other reaching down in front to pick up invisible bread.
+ROW 2. (4) Same open brown paper bag held low near belly, rabbit leans down and puts one paw just INSIDE bag to arrange contents. (5) She presses together the top of the bag with both paws to begin to seal it. (6) She presses and folds over the top edge of the now sealed paper bag with both paws, beaming.
+ROW 3. (7) Her empty paws are extended LOW forward toward our bottom-right, both reaching out for the customer's small single gold coin at waist level, NO BAG. (8) Carrying a CLOSED filled brown paper bag, with folded-over edge and little dark wheat logo, in both paws close to chest ready to pass it forward, NO COIN. (9) The staff member leans out, both paws outstretched towards BOTTOM RIGHT and down offering the SAME CLOSED bag to a smaller customer who is out of the picture. Sweet closed eyes with a smile. Keep all bag props inside their cells.
+No gridlines, no background, no panel borders, no words, no badges other than the brown wheat motif on each bag. STRICTLY SEPARATE ALL 9 images with transparent gutters and ensure the whole rabbit is contained within each cell leaving air all around. Use transparent alpha, identical style to input.
+```
+
+## WalkTops.png
+
+参考图为 Shopping 与 Visitors。
+
+```text
+Use case: asset production for a native app. Edit the uploaded portrait-oriented 3 columns by 4 rows transparent sprite sheets. Match their original gorgeous fluffy handcrafted miniature plush animal identities and tissue-soft textures exactly. FIRST IMAGE defines spacing, character proportions, and outfits. SECOND IMAGE shows how the arms swing while walking. Produce a transparent PNG with 12 cutout UPPER-BODY sprites in an invisible 3 columns x 4 rows grid. These are toy puppet PARTS, the feet are animated separately! ALL sprites must end cleanly with a ROUND CLOSED BOTTOM just below shirt hem or rounded plush belly, NO LEGS, NO FEET, no stumps sticking out, no shoes. Preserve the full head and ears and tail in every cell. Generous transparent air between rows and columns. For each row, keep the heads, torso position, size, direction, face and lighting IDENTICAL between the three cells except the specified changes in the arms. All are walking towards OUR LEFT in profile, eyes looking forward toward our left, camera locked. Soft smile, no excessive looking up.
+ROW 1: teddy bear in denim blue short overalls, cream sweater, stops at rounded denim hips with no legs or feet. ROW 2: white sailor duckling, rounded fluffy bottom, wing arms, NO ORANGE FEET. ROW 3: raccoon in green knit sweater with striped tail, rounded end at sweater hem, NO legs, no additional tote. ROW 4: tiny hedgehog in yellow raincoat, ends at bottom of coat, NO boots, NO legs.
+EACH row shows the same three arm poses. COLUMN 1: front arm swings back slightly to our RIGHT, far arm swings forward to our LEFT, EMPTY hands. COLUMN 2: front arm swings FORWARD a little to our LEFT, far arm swings back, empty hands. Keep head perfectly registered with column one. COLUMN 3: holding the same sealed bakery paper bag in both paws with a little brown wheat motif as on the first image, no other bags. All bottoms have a softly rounded silhouette. These will be assembled with separate feet by an animator, so NO feet, NO LEGS. No background or ground at all. No labels or text, no numbers, no borders, no grid lines, no extra props. Each of the twelve torso parts MUST have generous transparent air around it. Beautiful individual plush fibers as in the reference.
+```
+
+## Footsteps.png
+
+参考图为 Shopping。
+
+```text
+Use case: transparent sprite parts for a stop-motion miniature plush animal animation. Use the uploaded sprite sheet ONLY as a reference for the feet, boot and fur materials and colors. Now create a new exact 4 ROW x 3 COLUMN layout of ONLY the DETACHED plush toy short LEG + FOOT PARTS. Render twelve separate ISOLATED single small plush toy leg-and-foot parts, one per cell, no creatures, NO bodies, NO heads. EACH cell shows exactly ONE FOOT attached to ONE short leg that ends in rounded soft fabric. Each tiny foot is seen SIDEWAYS with toe pointing LEFT in profile, lit consistently from upper left. The parts will be layered behind the stuffed animals later. Keep ample empty transparent space between parts in both directions.
+Top row: three separate individual warm cinnamon brown fuzzy teddy bear toy legs with short dark denim trouser cuff stitched with gold thread at the TOP, and a round brown furry toe at left like a little foot in the reference.
+Second row: three separate warm glossy orange duck webbed feet, each with a short sturdy orange ankle at the back of the foot. Chunky and adorable.
+Third row: three separate short stubby heather brown & grey fuzzy raccoon plush feet with grey-brown fuzzy shin above, each exactly the raccoon's fur color, dark toe pointing left.
+Fourth row: three separate single glossy caramel brown rain boots, one boot per cell, each with a little cuff, a tiny bit of plush tan shin above, soles with fine grooves and toes pointing LEFT like the miniature hedgehog's boots in the reference.
+In EACH row there are exactly three individual variants of the same SINGLE part at different moments from a side-view walk cycle: left column rests flat on the ground (no visible ground) with shaft vertical. Middle column heel raised slightly, toe pointing down (toe-off). Right column pushed forward toe angled up a little with heel down, showing the sole edge slightly (heel strike). Never draw pairs. Entire leg and foot props completely inside each cell, lots of transparent padding between cells, no text or dividing lines, no cast shadows. Portrait image RGBA transparent background. Only 12 individual feet visible. Beautiful plush miniature photography matching reference hand-crafted surface materials and lighting.
+```
+
+## Greetings.png
+
+参考图为 WalkTops。
+
+```text
+Use case: matching sprite character sheet for a charming native app. Edit the uploaded 3 by 4 plush customer puppet-parts sheet. Preserve its FOUR rows of THREE cells in exact registration, identical animal designs, scale, side profile looking toward OUR LEFT, position within the cell, plush texture, expression, outfits, light and colors. All 12 are only UPPER-BODY sprites with the same ROUNDED BOTTOM, no legs or feet. Transparent alpha background.
+CHANGE ALL PAWS TO THE NEW POSITIONS BELOW and REMOVE ALL PROPS including paper bags. NO BAGS, no tote, no coins. Focus on the camera-near arm, the arm on top of the torso currently hanging back toward the right, that arm must change in every pose.
+FIRST COLUMN: the close arm swings strongly IN FRONT across the chest, reaching toward our LEFT toward the direction they are looking, the far arm now swings behind the back toward our right. The nearest cuff is BELOW THE CHIN, extended to the left, not behind the body. As if reaching out to shake hands.
+SECOND COLUMN: resting for a moment with both arms hanging DOWN at sides, eyes closed in a sweet peaceful smile, smelling freshly baked bread, chin tips up a little.
+THIRD COLUMN: both empty paws (or wings) raised high and outstretched toward our LEFT at face level, open eyes, looking up with excitement, eager to receive an item which has not yet been handed over. No other items in any cells.
+Row 1 brown teddy in denim overalls with cream sleeves, row 2 white duck sailor with wings, row 3 raccoon in sage sweater, row 4 hedgehog in yellow raincoat. Keep exactly the same portrait sheet composition and character proportions with ample TRANSPARENT space between them. No props. No text, no lettering, no frame, no rows/dividing marks, no background, no ground shadows. No visible shoes or legs. Look like miniature plush toys with soft upper-left light.
+```

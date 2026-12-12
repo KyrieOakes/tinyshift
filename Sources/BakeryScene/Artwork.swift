@@ -120,6 +120,17 @@ struct Cell {
     return cells[index]
   }
 
+  lazy var flowers = Self.flowersInFront()
+  lazy var ripple = Cell(
+    texture: SKTexture(
+      image:
+        NSImage(size: CGSize(width: 170, height: 31), flipped: false) { area in
+          NSColor.white.setStroke()
+          let edge = NSBezierPath(ovalIn: area.insetBy(dx: 3, dy: 3))
+          edge.lineWidth = 2.2
+          edge.stroke()
+          return true
+        }))
   lazy var shade = radial(color: NSColor(srgbRed: 0.15, green: 0.045, blue: 0, alpha: 1))
   lazy var glow = radial(color: NSColor(srgbRed: 1, green: 0.8, blue: 0.36, alpha: 1))
   lazy var petal = Cell(

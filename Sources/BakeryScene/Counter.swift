@@ -60,7 +60,7 @@ extension MarketScene {
       for (i, item) in picked.enumerated() {
         let offset = picked.count == 1 ? 0 : Double(i) * 41 - 21
         let start = trayBase.offset(offset, -15)
-        let progress = ease((now - order.pack + 0.68) / 0.68)
+        let progress = ease((now - order.pack + 0.54) / 0.54)
         let target = bag ?? start
         let pos = start.toward(target, fraction: progress).offset(0, -sin(.pi * progress) * 42)
         bread(item, pos, w: 66 - 20 * progress, tilt: -0.16 + 0.09 * Double(i))
@@ -189,7 +189,7 @@ extension MarketScene {
     let blink = t.truncatingRemainder(dividingBy: 5.83) > 5.63
     var x = 0.0
     var y = reducedMotion ? 0 : 1.5 * cos(t * 1.6)
-    var flip = false
+    var sheet = "Bunny"
     var pose = 0
     switch frame.service {
     case .hello:
@@ -198,24 +198,57 @@ extension MarketScene {
       let talk = [3, 3, 4, 3, 0, 4, 4, 3, 3, 4, 1, 4, 0, 4]
       pose = talk[Int(since * 3.1) % talk.count]
     case .ready:
-      flip = !dusk
-      pose = until > 4.52 ? 4 : 5
+      pose = until > 4.53 ? 4 : 5
+      if until < 4.23 {
+        sheet = "BunnyService"
+        pose = 0
+      }
     case .bagging:
-      pose = 6
-      y += 5 * sin(until * 4)
+      sheet = "BunnyService"
+      if until > 3.76 {
+        pose = 1
+      } else if until > 3.05 {
+        pose = 2
+      } else if until > 2.70 {
+        pose = 3
+      } else if until > 2.42 {
+        pose = 4
+      } else {
+        pose = 5
+      }
+      y += 3 * sin(until * 4)
     case .payment:
-      pose = t >= (order?.paid ?? 0) ? 8 : 5
+      if let paid = order?.paid, t < paid {
+        sheet = "BunnyService"
+        pose = 6
+        x = 8 * ease((2.05 - until) / 0.48)
+        y += 5 * ease((2.05 - until) / 0.48)
+      } else {
+        pose = until > 1.1 ? 8 : 5
+      }
     case .offering:
-      pose = 7
-      x = 12 * ease((0.95 - until) / 0.4)
-      y += 6 * ease((0.95 - until) / 0.4)
-      if until < 0.50 { pose = 5 }
+      sheet = "BunnyService"
+      x = 18 * ease((0.95 - until) / 0.6)
+      y += 10 * ease((0.95 - until) / 0.6)
+      if until > 0.7 {
+        pose = 7
+      } else if until > 0.33 {
+        pose = 8
+      } else {
+        sheet = "Bunny"
+        pose = 5
+      }
     case .closed:
       pose = 2
     case .idle:
-      pose = blink ? 1 : t.truncatingRemainder(dividingBy: 10) > 8.3 ? 4 : 0
+      if let o = order, frame.next < visits.count, t >= visits[frame.next].atCounter {
+        let chat = o.start - t
+        pose = blink ? 1 : chat > 6.3 ? 3 : chat > 3 ? 4 : 0
+      } else {
+        pose = blink ? 1 : t.truncatingRemainder(dividingBy: 10) > 8.3 ? 4 : 0
+      }
     }
     return stamp(
-      art.get("Bunny", pose), bunnyBase.offset(x, y), scale: bunnyScale, mirror: flip, warm: true)
+      art.get(sheet, pose), bunnyBase.offset(x, y), scale: bunnyScale, warm: true)
   }
 }
