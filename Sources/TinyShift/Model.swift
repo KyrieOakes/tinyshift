@@ -162,16 +162,6 @@ final class Model: ObservableObject {
     checkOpening()
     if updated.isRunning {
       reminder.arm(updated, notify: notify, play: sound, clock: clock)
-      let timer = Timer(timeInterval: 0.12, repeats: true) { [weak self] timer in
-        guard self != nil else {
-          timer.invalidate()
-          return
-        }
-        MainActor.assumeIsolated { self?.tick() }
-      }
-      timer.tolerance = 0.035
-      RunLoop.main.add(timer, forMode: .common)
-      pulse = timer
     }
   }
 
@@ -191,6 +181,19 @@ final class Model: ObservableObject {
     if remaining != secondsLeft { secondsLeft = remaining }
     let amount = active.plan?.snapshot(at: elapsed).inventory.sold ?? 0
     if amount != sold { sold = amount }
+    guard let deadline = active.deadline else { return }
+    // All handoffs are on second boundaries. The HUD can stay completely idle
+    // until the next digit changes. Always calculate from the running deadline,
+    // including after missed callbacks, so coalescing never accumulates drift.
+    let boundary = deadline.addingTimeInterval(-Double(max(0, remaining - 1)))
+    let fire = Date().addingTimeInterval(max(0.004, boundary.timeIntervalSince(clock.now)))
+    pulse?.invalidate()
+    let timer = Timer(fire: fire, interval: 0, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated { self?.tick() }
+    }
+    timer.tolerance = remaining <= 1 ? 0 : 0.025
+    RunLoop.main.add(timer, forMode: .common)
+    pulse = timer
   }
 
   func togglePause() {

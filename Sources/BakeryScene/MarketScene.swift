@@ -70,28 +70,34 @@ import TinyShiftCore
     if used == sprites.count {
       let node = SKSpriteNode()
       node.zPosition = CGFloat(used)
+      node.color = eveningTint
       addChild(node)
       sprites.append(node)
     }
     let node = sprites[used]
     used += 1
-    if node.texture !== cell.texture { node.texture = cell.texture }
+    let changed = node.texture !== cell.texture
+    if changed { node.texture = cell.texture }
     let sx = (width.map { $0 / cell.size.width } ?? scale) * (mirror ? -1 : 1)
     let sy = height.map { $0 / cell.size.height } ?? abs(sx)
     // SpriteKit size writes are relative to the current scale. Clear the previous pose first.
-    node.xScale = 1
-    node.yScale = 1
-    node.size = cell.size
-    node.anchorPoint = cell.origin
-    node.xScale = sx
-    node.yScale = sy
-    node.zRotation = -angle
-    node.position = Point(x: p.x, y: size.height - p.y)
-    node.isHidden = false
-    node.alpha = CGFloat(alpha)
-    node.blendMode = additive ? .add : .alpha
-    node.color = eveningTint
-    node.colorBlendFactor = (warm && dusk) ? 0.135 : 0
+    if changed {
+      node.xScale = 1
+      node.yScale = 1
+      node.size = cell.size
+      node.anchorPoint = cell.origin
+    }
+    if node.xScale != sx { node.xScale = sx }
+    if node.yScale != sy { node.yScale = sy }
+    if node.zRotation != -angle { node.zRotation = -angle }
+    let position = Point(x: p.x, y: size.height - p.y)
+    if node.position != position { node.position = position }
+    if node.isHidden { node.isHidden = false }
+    if node.alpha != alpha { node.alpha = alpha }
+    let blend: SKBlendMode = additive ? .add : .alpha
+    if node.blendMode != blend { node.blendMode = blend }
+    let tint: CGFloat = warm && dusk ? 0.135 : 0
+    if node.colorBlendFactor != tint { node.colorBlendFactor = tint }
     guard let tip = cell.tip else { return nil }
     return p.offset(
       tip.x * sx * cos(angle) - tip.y * sy * sin(angle),

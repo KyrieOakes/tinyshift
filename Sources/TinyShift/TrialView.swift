@@ -54,7 +54,8 @@ struct TrialView: View {
         }.labelsHidden().pickerStyle(.segmented)
           .onChange(of: guest) { _, _ in replay() }
         PlaybackPicker(pace: $model.pace)
-        TimelineView(.animation(minimumInterval: 0.10, paused: origin == nil)) { _ in
+        TimelineView(.animation(minimumInterval: 1 / Double(model.pace), paused: origin == nil)) {
+          _ in
           let current = playhead()
           VStack(spacing: 3) {
             HStack {

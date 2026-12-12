@@ -109,6 +109,7 @@ struct TimerOptions: View {
   @Binding var minutes: Int
   @Environment(\.dismiss) var dismiss
   @State private var raw: String
+  @FocusState private var typing: Bool
   private var value: Int? {
     guard let result = Int(raw), (1...120).contains(result) else { return nil }
     return result
@@ -134,6 +135,8 @@ struct TimerOptions: View {
           .frame(width: 89)
           .multilineTextAlignment(.center)
           .accessibilityLabel("分钟")
+          .focused($typing)
+          .onAppear { typing = true }
           .onSubmit { save() }
         RoundAction(symbol: "plus", title: "加一分钟", filled: true) { step(1) }
           .disabled(value == 120)
@@ -210,7 +213,7 @@ struct PlaybackPicker: View {
   var body: some View {
     Picker("动画帧率", selection: $pace) {
       Text("低能耗 · 4 帧").tag(4)
-      Text("正常 · 12 帧").tag(12)
+      Text("正常模式 · 12 帧").tag(12)
     }
     .pickerStyle(.segmented).labelsHidden()
   }
