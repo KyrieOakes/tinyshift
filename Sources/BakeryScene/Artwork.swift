@@ -88,23 +88,32 @@ struct Cell {
   private var assets: [String: [Cell]] = [:]
   private(set) var arms: [Int: Cell] = [:]
 
-  func get(_ name: String, _ index: Int = 0) -> Cell {
-    if let cached = assets[name] { return cached[index] }
+  func get(_ name: String, _ index: Int = 0, distant: Bool = false) -> Cell {
+    let key = distant ? name + "-distance" : name
+    if let cached = assets[key] { return cached[index] }
     let url = BakeryArt.directory.appendingPathComponent(name + ".png")
     guard let data = CGImageSourceCreateWithURL(url as CFURL, nil),
       let cg = CGImageSourceCreateImageAtIndex(data, 0, nil)
     else { preconditionFailure("Missing art \(name)") }
-    // Small shiny props would otherwise shimmer when the atlas is sampled at
-    // 1/6 size. Make a single antialiased runtime texture at the working scale.
+    // A separate, softer sampling scale for the street in the distance.
+    // Resample once when the sheet is loaded. No full-scene blur or per-frame filtering.
     let working: CGImage
-    if name == "Goods",
+    let downsample: Double
+    switch name {
+    case "Goods": downsample = 627 / Double(cg.width)
+    case "Strollers", "Neighbors": downsample = distant ? 0.115 : 0.56
+    default: downsample = 1
+    }
+    let w = Int((Double(cg.width) * downsample).rounded())
+    let h = Int((Double(cg.height) * downsample).rounded())
+    if downsample < 1,
       let ctx = CGContext(
-        data: nil, width: 627, height: 627, bitsPerComponent: 8, bytesPerRow: 0,
+        data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpace(name: CGColorSpace.sRGB)!,
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     {
       ctx.interpolationQuality = .high
-      ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 627, height: 627))
+      ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
       working = ctx.makeImage() ?? cg
     } else {
       working = cg
@@ -131,10 +140,14 @@ struct Cell {
     } else {
       cells = [Cell(texture: whole)]
     }
-    assets[name] = cells
+    assets[key] = cells
     return cells[index]
   }
 
+  lazy var springCorner = Self.shopCorner(.spring)
+  lazy var eveningCorner = Self.shopCorner(.evening)
+  lazy var trees = Self.distantEdge(.spring)
+  lazy var bridge = Self.distantEdge(.evening)
   lazy var flowers = Self.flowersInFront()
   lazy var ripple = Cell(
     texture: SKTexture(

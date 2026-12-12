@@ -68,6 +68,8 @@ public struct MarketPlan: Equatable, Sendable, Codable {
   public let duration: Double
   public let stock: [Int]
   public let orders: [Order]
+  /// Sessions saved before the street was animated have no seed. Their orders still replay.
+  package let seed: UInt64?
   public var total: Int { stock.reduce(0, +) }
 
   /// Only 1...120 minutes are selectable. One loaf per minute. At 40 minutes the stock is 13 + 14 + 13.
@@ -75,6 +77,7 @@ public struct MarketPlan: Equatable, Sendable, Codable {
     let minutes = min(120, max(1, minutes))
     let duration = Double(minutes * 60)
     self.duration = duration
+    self.seed = seed
     let side = minutes / 3
     let stock = [side + (minutes % 3 == 2 ? 1 : 0), side + (minutes % 3 > 0 ? 1 : 0), side]
     self.stock = stock
@@ -151,14 +154,15 @@ public struct MarketPlan: Equatable, Sendable, Codable {
 }
 
 // SplitMix64. A seed and a saved plan allow frame-for-frame replay and reliable tests.
-private struct BakeryRandom: RandomNumberGenerator {
-  var seed: UInt64
-  mutating func next() -> UInt64 {
+package struct BakeryRandom: RandomNumberGenerator {
+  private var seed: UInt64
+  package init(seed: UInt64) { self.seed = seed }
+  package mutating func next() -> UInt64 {
     seed &+= 0x9e37_79b9_7f4a_7c15
     var v = seed
     v = (v ^ (v >> 30)) &* 0xbf58_476d_1ce4_e5b9
     v = (v ^ (v >> 27)) &* 0x94d0_49bb_1331_11eb
     return v ^ (v >> 31)
   }
-  mutating func unit() -> Double { Double(next() >> 11) / 9_007_199_254_740_992 }
+  package mutating func unit() -> Double { Double(next() >> 11) / 9_007_199_254_740_992 }
 }

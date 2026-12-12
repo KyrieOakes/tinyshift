@@ -9,8 +9,10 @@ import TinyShiftCore
   let market: Market
   let plan: MarketPlan?
   let visits: [Visit]
+  let neighbors: StreetLife?
   var dusk: Bool { market == .evening }
   var time = 0.0
+  var replying = false
   public var reducedMotion = false
   public var poseRate: Double = 12
   public var elapsedTime: (() -> TimeInterval)?
@@ -18,9 +20,13 @@ import TinyShiftCore
   private var used = 0
   private let eveningTint = NSColor(srgbRed: 0.88, green: 0.47, blue: 0.31, alpha: 1)
 
+  private let morningMist = NSColor(srgbRed: 1, green: 0.89, blue: 0.78, alpha: 1)
+  private let eveningMist = NSColor(srgbRed: 0.34, green: 0.30, blue: 0.48, alpha: 1)
+
   public init(market: Market, plan: MarketPlan?, trial: TrialClip? = nil) {
     self.market = market
     self.plan = trial?.plan ?? plan
+    neighbors = self.plan.map { StreetLife(plan: $0, market: market) }
     if let trial {
       visits = [trial.visit]
     } else if let plan {
@@ -48,6 +54,8 @@ import TinyShiftCore
     stamp(
       art.lettering, dusk ? Point(x: 597, y: 150) : Point(x: 547, y: 106),
       width: dusk ? 247 : 333, angle: dusk ? 0.079 : 0.026)
+    replying = false
+    if !reducedMotion { streetLife() }
     street()
     if let plan {
       let frame = plan.snapshot(at: elapsed)
@@ -65,7 +73,7 @@ import TinyShiftCore
   func stamp(
     _ cell: Cell, _ p: Point, scale: Double = 1, width: Double? = nil, height: Double? = nil,
     angle: Double = 0, alpha: Double = 1, mirror: Bool = false, warm: Bool = false,
-    additive: Bool = false
+    additive: Bool = false, lane: Crossing.Lane? = nil
   ) -> Point? {
     if used == sprites.count {
       let node = SKSpriteNode()
@@ -96,7 +104,20 @@ import TinyShiftCore
     if node.alpha != alpha { node.alpha = alpha }
     let blend: SKBlendMode = additive ? .add : .alpha
     if node.blendMode != blend { node.blendMode = blend }
-    let tint: CGFloat = warm && dusk ? 0.135 : 0
+    let tint: CGFloat
+    let shade: NSColor
+    switch lane {
+    case .far:
+      tint = dusk ? 0.38 : 0.19
+      shade = dusk ? eveningMist : morningMist
+    case .near:
+      tint = dusk ? 0.16 : 0.048
+      shade = dusk ? eveningMist : morningMist
+    case nil:
+      tint = warm && dusk ? 0.135 : 0
+      shade = eveningTint
+    }
+    if tint > 0 && node.color != shade { node.color = shade }
     if node.colorBlendFactor != tint { node.colorBlendFactor = tint }
     guard let tip = cell.tip else { return nil }
     return p.offset(

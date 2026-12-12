@@ -1,5 +1,6 @@
 import AppKit
 import SpriteKit
+import TinyShiftCore
 
 extension ArtBook {
   /// Reuse original pixels above the crossing path. Coordinates are local to the
@@ -60,5 +61,89 @@ extension MarketScene {
         art.ripple, Point(x: 1446, y: 829), width: 39 + 100 * u, height: 7 + 14 * u,
         alpha: sin(u * .pi) * 0.42, additive: true)
     }
+  }
+}
+
+/// A foreground fragment of the actual backdrop, in the original pixel space.
+/// Only the small overlap regions are retained, not another full background.
+struct SceneryPiece {
+  let cell: Cell
+  let center: Point
+}
+
+extension ArtBook {
+  private static func foreground(
+    _ market: Market, box: CGRect, outlines: [[(Int, Int)]]
+  ) -> SceneryPiece {
+    let ctx = CGContext(
+      data: nil, width: Int(box.width), height: Int(box.height), bitsPerComponent: 8,
+      bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let image = BakeryArt.image(BakeryArt.backdrop(market))
+      .cgImage(forProposedRect: nil, context: nil, hints: nil)!
+    for points in outlines {
+      ctx.addLines(
+        between: points.map {
+          CGPoint(x: Double($0.0) - box.minX, y: box.maxY - Double($0.1))
+        })
+      ctx.closePath()
+    }
+    ctx.clip()
+    ctx.draw(image, in: CGRect(x: -box.minX, y: box.maxY - 992, width: 1585, height: 992))
+    return SceneryPiece(
+      cell: Cell(texture: SKTexture(cgImage: ctx.makeImage()!)),
+      center: CGPoint(x: box.midX, y: box.midY))
+  }
+
+  static func shopCorner(_ market: Market) -> SceneryPiece {
+    if market == .spring {
+      return foreground(
+        market, box: CGRect(x: 518, y: 292, width: 360, height: 416),
+        outlines: [
+          [
+            (518, 292), (823, 292), (821, 442), (825, 452), (821, 480), (821, 541),
+            (872, 550), (871, 566), (852, 567), (851, 596), (836, 611), (837, 702), (518, 707),
+          ]
+        ])
+    }
+    return foreground(
+      market, box: CGRect(x: 542, y: 500, width: 366, height: 411),
+      outlines: [
+        [
+          (542, 500), (886, 500), (888, 682), (898, 690), (902, 727), (890, 728), (889, 903),
+          (542, 911),
+        ]
+      ])
+  }
+
+  static func distantEdge(_ market: Market) -> SceneryPiece {
+    if market == .spring {
+      // The alley vanishes around the tree and the garden wall.
+      return foreground(
+        market, box: CGRect(x: 1081, y: 283, width: 242, height: 261),
+        outlines: [
+          [
+            (1094, 283), (1108, 343), (1090, 371), (1102, 384), (1090, 397), (1110, 403),
+            (1115, 422), (1143, 426), (1159, 418), (1164, 433), (1158, 455), (1148, 466),
+            (1143, 489), (1124, 501), (1140, 538), (1323, 544), (1323, 283),
+          ]
+        ])
+    }
+    // Pots at the entrance to the quay. The lit handrail is between the camera and feet.
+    return foreground(
+      market, box: CGRect(x: 834, y: 574, width: 751, height: 266),
+      outlines: [
+        [
+          (834, 574), (941, 574), (973, 604), (995, 636), (1004, 683), (1033, 678),
+          (1042, 694), (1052, 692), (1059, 703), (1074, 709), (1069, 727), (1063, 754),
+          (1054, 762), (1047, 768), (1042, 790), (1017, 798), (1001, 838), (834, 840),
+        ],
+        [
+          (1200, 781), (1202, 734), (1217, 730), (1218, 709), (1225, 704), (1230, 716),
+          (1235, 723), (1245, 717), (1253, 710), (1264, 710), (1272, 705), (1280, 704),
+          (1290, 696), (1323, 683), (1360, 675), (1393, 670), (1420, 670), (1453, 673),
+          (1493, 681), (1534, 696), (1585, 712), (1585, 812), (1200, 812),
+        ],
+      ])
   }
 }

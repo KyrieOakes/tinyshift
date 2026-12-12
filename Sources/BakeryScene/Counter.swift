@@ -144,7 +144,7 @@ extension MarketScene {
     let blink = t.truncatingRemainder(dividingBy: 4.15) > 3.95
     let phase = t.truncatingRemainder(dividingBy: 7.6)
     let cell: Cell
-    if service == .closed {
+    if service == .closed || (service == .idle && replying && dusk) {
       cell = art.get("Tomato", 8)
     } else if blink || service == .payment {
       cell = art.get("Tomato", 1)
@@ -300,6 +300,8 @@ extension MarketScene {
       if let visit = visits.first(where: { $0.index == frame.next }), t >= visit.stepUp {
         // Catch the customer's eye on the final approach, then greet them.
         pose = t < visit.atCounter ? 4 : 3
+      } else if replying && !dusk {
+        pose = 2
       } else {
         pose = blink ? 1 : t.truncatingRemainder(dividingBy: 10) > 8.3 ? 4 : 0
       }

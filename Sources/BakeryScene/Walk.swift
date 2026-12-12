@@ -32,34 +32,56 @@ struct Walk {
   let roll: Double
   var duration: Double { Double(steps + 1) * stepSeconds }
 
+  /// The paving under each foot follows the same path as the hips, even on the bridge.
+  let ground: (_ point: Point, _ progress: Double) -> Point
+
   init(_ who: Guest, from: Mark, to: Mark, pace: Double = 1) {
+    let gait: (stride: Double, cadence: Double, lift: Double, roll: Double)
+    switch who {
+    case .bear: gait = (87, 0.405, 24, 0.021)
+    case .duck: gait = (72, 0.31, 23, 0.049)
+    case .raccoon: gait = (92, 0.37, 26, 0.024)
+    case .hedgehog: gait = (80, 0.355, 22, 0.032)
+    }
+    self.init(
+      from: from, to: to, stride: gait.stride, cadence: gait.cadence / pace,
+      lift: gait.lift, roll: gait.roll)
+  }
+
+  static func distance(from: Mark, to: Mark) -> Double {
+    let length = hypot(from.point.x - to.point.x, from.point.y - to.point.y)
+    return length / (0.5 * (from.scale + to.scale))
+  }
+
+  init(
+    from: Mark, to: Mark, stride: Double, cadence: Double, lift: Double, roll: Double,
+    duration: Double? = nil, ground: @escaping (Point, Double) -> Point = { point, _ in point }
+  ) {
     self.from = from
     self.to = to
-    let stride: Double
-    let cadence: Double
-    switch who {
-    case .bear: (stride, cadence, lift, roll) = (87, 0.405, 24, 0.021)
-    case .duck: (stride, cadence, lift, roll) = (72, 0.31, 23, 0.049)
-    case .raccoon: (stride, cadence, lift, roll) = (92, 0.37, 26, 0.024)
-    case .hedgehog: (stride, cadence, lift, roll) = (80, 0.355, 22, 0.032)
+    self.lift = lift
+    self.roll = roll
+    self.ground = ground
+    self.steps = max(2, Int((Self.distance(from: from, to: to) / stride).rounded()))
+    if let duration {
+      self.stepSeconds = duration / Double(steps + 1)
+    } else {
+      self.stepSeconds = cadence
     }
-    let distance = hypot(from.point.x - to.point.x, from.point.y - to.point.y)
-    let average = (from.scale + to.scale) * 0.5
-    self.steps = max(2, Int((distance / (stride * average)).rounded()))
-    self.stepSeconds = cadence / pace
   }
 
   func mark(at position: Double) -> Mark {
     let f = min(1, max(0, position / Double(steps)))
     // Small steps in the distance, larger on approach. Integrate a linear size ramp.
     let d = f * (2 * from.scale + (to.scale - from.scale) * f) / (from.scale + to.scale)
-    return from.toward(to, d)
+    let mark = from.toward(to, d)
+    return Mark(point: ground(mark.point, d), scale: mark.scale)
   }
 
   private func plant(_ side: Int, _ index: Int) -> Point {
     let pos = max(0, min(steps, index))
     let m = mark(at: Double(pos))
-    let width = pos == 0 || pos == steps ? 29.0 : 4.0
+    let width = (pos == 0 || pos == steps ? 29.0 : 4.0) * (to.point.x > from.point.x ? -1 : 1)
     let sideSign: Double = side == 0 ? -1 : 1
     return m.point.offset(width * sideSign * m.scale, (side == 0 ? -6 : 0) * m.scale)
   }
