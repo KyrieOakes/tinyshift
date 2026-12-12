@@ -1,0 +1,111 @@
+import AppKit
+import BakeryScene
+import ImageIO
+import Metal
+import SpriteKit
+import TinyShiftCore
+import UniformTypeIdentifiers
+
+/// Offline proofs render the actual SpriteKit scene. No window, user defaults, notifications or study records.
+@main @MainActor
+struct Preview {
+  static func main() throws {
+    let arguments = CommandLine.arguments
+    func value(_ name: String, _ fallback: String) -> String {
+      guard let i = arguments.firstIndex(of: "--" + name), i + 1 < arguments.count else {
+        return fallback
+      }
+      return arguments[i + 1]
+    }
+    let target = URL(fileURLWithPath: value("output", "dist/proofs"), isDirectory: true)
+    try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+    let seed = UInt64(value("seed", "71")) ?? 71
+    let market = Market(rawValue: value("market", "spring")) ?? .spring
+    let minutes = Int(value("minutes", "40")) ?? 40
+    let plan = MarketPlan(minutes: minutes, seed: seed)
+    let rest = arguments.contains("--rest")
+    let fps = Double(value("fps", "30")) ?? 30
+    let count = Int(value("frames", "1")) ?? 1
+    let scale = Double(value("scale", "1")) ?? 1
+    let slots = value("times", "0").split(separator: ",").compactMap { Double($0) }
+    guard fps > 0, count > 0, scale >= 0.1, scale <= 4, !slots.isEmpty else {
+      throw NSError(domain: "Invalid preview options", code: 2)
+    }
+    let width = Int((1585 * scale / 2).rounded()) * 2
+    let height = Int((992 * scale / 2).rounded()) * 2
+    _ = NSApplication.shared
+    let stage = MarketScene(market: market, plan: rest ? nil : plan)
+    stage.poseRate = Double(value("rate", "8")) ?? 8
+    let pass = try RenderPass(width: width, height: height, scene: stage)
+    for order in plan.orders {
+      print(String(format: "%7.2f", order.delivery), order.guest, order.items)
+    }
+    let start = ContinuousClock.now
+    for (block, slot) in slots.enumerated() {
+      for index in 0..<count {
+        try autoreleasepool {
+          let t = slot + Double(index) / fps
+          stage.present(elapsed: t)
+          let path = target.appendingPathComponent(
+            String(format: "%04d.png", block * count + index))
+          try pass.save(to: path, time: Double(block * count + index) / fps)
+        }
+      }
+    }
+    print("Rendered", count * slots.count, "frames in", start.duration(to: .now))
+  }
+}
+
+@MainActor final class RenderPass {
+  let queue: MTLCommandQueue
+  let renderer: SKRenderer
+  let texture: MTLTexture
+  let width: Int
+  let height: Int
+
+  init(width: Int, height: Int, scene: SKScene) throws {
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .bgra8Unorm,
+      width: width, height: height,
+      mipmapped: false)
+    descriptor.usage = [.shaderRead, .renderTarget]
+    descriptor.storageMode = .shared
+    guard let device = MTLCreateSystemDefaultDevice(),
+      let queue = device.makeCommandQueue(),
+      let texture = device.makeTexture(descriptor: descriptor)
+    else { throw NSError(domain: "Metal unavailable", code: 10) }
+    self.width = width
+    self.height = height
+    self.queue = queue
+    self.texture = texture
+    renderer = SKRenderer(device: device)
+    renderer.scene = scene
+  }
+
+  func save(to url: URL, time: Double) throws {
+    let descriptor = MTLRenderPassDescriptor()
+    descriptor.colorAttachments[0].texture = texture
+    descriptor.colorAttachments[0].loadAction = .clear
+    descriptor.colorAttachments[0].storeAction = .store
+    let command = queue.makeCommandBuffer()!
+    renderer.update(atTime: time)
+    renderer.render(
+      withViewport: CGRect(x: 0, y: 0, width: width, height: height),
+      commandBuffer: command, renderPassDescriptor: descriptor)
+    command.commit()
+    command.waitUntilCompleted()
+    if let error = command.error { throw error }
+    let stride = width * 4
+    let ctx = CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: 8,
+      bytesPerRow: stride, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+        | CGBitmapInfo.byteOrder32Little.rawValue)!
+    texture.getBytes(
+      ctx.data!, bytesPerRow: stride, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+    let dest = CGImageDestinationCreateWithURL(
+      url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(dest, ctx.makeImage()!, nil)
+    guard CGImageDestinationFinalize(dest) else { throw NSError(domain: "Write failed", code: 11) }
+  }
+}

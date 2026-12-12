@@ -2,11 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "TinyShift",
-    defaultLocalization: "zh-Hans",
-    platforms: [.macOS(.v14)],
-    targets: [
-        .target(name: "TinyShiftCore"),
-        .testTarget(name: "TinyShiftCoreTests", dependencies: ["TinyShiftCore"])
-    ]
+  name: "TinyShift",
+  defaultLocalization: "zh-Hans",
+  platforms: [.macOS(.v14)],
+  targets: [
+    .target(name: "TinyShiftCore"),
+    .target(
+      name: "BakeryScene", dependencies: ["TinyShiftCore"], resources: [.copy("Resources/Art")]),
+    .executableTarget(name: "ScenePreview", dependencies: ["TinyShiftCore", "BakeryScene"]),
+    .testTarget(name: "TinyShiftCoreTests", dependencies: ["TinyShiftCore"]),
+  ]
 )
