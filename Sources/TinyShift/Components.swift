@@ -1,0 +1,197 @@
+import BakeryScene
+import SwiftUI
+import TinyShiftCore
+import UserNotifications
+
+extension Color {
+  init(hex: UInt) {
+    self.init(
+      .sRGB, red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255,
+      blue: Double(hex & 255) / 255)
+  }
+}
+
+extension Market {
+  var night: Bool { self == .evening }
+  var paper: Color { Color(hex: night ? 0x202236 : 0xFFFAF1) }
+  var ink: Color { Color(hex: night ? 0xFFF0DB : 0x493326) }
+  var muted: Color { Color(hex: night ? 0xCEBCD0 : 0x806855) }
+  var accent: Color { Color(hex: night ? 0xFFB788 : 0xAA4927) }
+  var panel: Color { night ? Color.white.opacity(0.085) : Color.white.opacity(0.74) }
+}
+
+@MainActor enum Picture {
+  private static var images = [String: NSImage]()
+  static func load(_ name: String) -> Image {
+    if images[name] == nil { images[name] = BakeryArt.image(name) }
+    return Image(nsImage: images[name]!)
+  }
+}
+
+extension View {
+  @ViewBuilder
+  func glassCapsule() -> some View {
+    if #available(macOS 26.0, *) {
+      self.glassEffect(.regular, in: Capsule())
+    } else {
+      self.background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.46)))
+    }
+  }
+
+  @ViewBuilder
+  func glassBox(radius: CGFloat) -> some View {
+    if #available(macOS 26.0, *) {
+      self.glassEffect(.regular, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+    } else {
+      self.background(.thinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(.white.opacity(0.5)))
+    }
+  }
+}
+
+struct Pressure: ButtonStyle {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
+      .opacity(configuration.isPressed ? 0.88 : 1)
+      .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+      .contentShape(Rectangle())
+  }
+}
+
+struct RoundAction: View {
+  let symbol: String
+  let title: String
+  var size: CGFloat = 36
+  var filled = false
+  let action: () -> Void
+  @State private var over = false
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: size * 0.43, weight: .semibold, design: .rounded))
+        .frame(width: size, height: size)
+        .background(Color.primary.opacity(over ? 0.13 : filled ? 0.055 : 0.001), in: Circle())
+    }
+    .buttonStyle(Pressure())
+    .onHover { over = $0 }
+    .help(title).accessibilityLabel(title)
+  }
+}
+
+struct ClockCaption {
+  static func compact(_ seconds: Double) -> String {
+    let minutes = Int(seconds) / 60
+    if minutes == 0 && seconds > 0 { return "\(max(1,Int(seconds))) 秒" }
+    if minutes >= 60 {
+      return minutes.isMultiple(of: 60) ? "\(minutes/60) 小时" : "\(minutes/60) 小时 \(minutes%60) 分"
+    }
+    return "\(minutes) 分钟"
+  }
+}
+
+struct TimerOptions: View {
+  let mode: Mode
+  @Binding var minutes: Int
+  @Environment(\.dismiss) var dismiss
+  @State private var raw: String
+  private var value: Int? {
+    guard let result = Int(raw), (1...120).contains(result) else { return nil }
+    return result
+  }
+  init(_ mode: Mode, minutes: Binding<Int>) {
+    self.mode = mode
+    _minutes = minutes
+    _raw = State(initialValue: String(minutes.wrappedValue))
+  }
+  var body: some View {
+    VStack(spacing: 18) {
+      HStack {
+        Text("\(mode.name)时长").font(.headline)
+        Spacer()
+        RoundAction(symbol: "xmark", title: "取消", size: 23, filled: true) { dismiss() }
+      }
+      HStack(spacing: 16) {
+        RoundAction(symbol: "minus", title: "减一分钟", filled: true) { step(-1) }
+          .disabled(value == 1)
+        TextField("1–120", text: $raw)
+          .font(.system(size: 31, weight: .medium, design: .rounded))
+          .textFieldStyle(.plain)
+          .frame(width: 89)
+          .multilineTextAlignment(.center)
+          .accessibilityLabel("分钟")
+          .onSubmit { save() }
+        RoundAction(symbol: "plus", title: "加一分钟", filled: true) { step(1) }
+          .disabled(value == 120)
+      }
+      HStack(spacing: 7) {
+        ForEach(mode == .focus ? [15, 25, 40, 60] : [5, 10, 15, 20], id: \.self) { m in
+          Button {
+            raw = String(m)
+          } label: {
+            Text("\(m) 分").font(.system(size: 12, weight: .medium))
+              .frame(maxWidth: .infinity).padding(.vertical, 8)
+              .foregroundStyle(m == value ? Color.white : Color.primary)
+              .background(
+                m == value ? Color(hex: 0xA45332) : Color.secondary.opacity(0.12), in: Capsule())
+          }.buttonStyle(Pressure())
+        }
+      }
+      if value == nil {
+        Text("请输入 1 到 120 之间的整数分钟").font(.caption).foregroundStyle(.orange)
+      }
+      Button(action: save) {
+        Text("确定").frame(maxWidth: .infinity)
+      }.controlSize(.large).buttonStyle(.borderedProminent)
+        .tint(Color(hex: 0xAC512B)).disabled(value == nil)
+    }
+    .frame(width: 246).padding(21)
+  }
+  private func step(_ delta: Int) { raw = String(max(1, min(120, (value ?? minutes) + delta))) }
+  private func save() {
+    if let value {
+      minutes = value
+      dismiss()
+    }
+  }
+}
+
+struct PreferencesPanel: View {
+  @EnvironmentObject var model: Model
+  @State private var denied = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 15) {
+      Text("偏好设置").font(.system(size: 18, weight: .semibold))
+      Toggle("开始后自动全屏", isOn: $model.autoExpand)
+      Toggle("完成时播放提示音", isOn: $model.sound)
+      Toggle("使用系统通知", isOn: $model.notify)
+      if model.notify && denied {
+        Text("系统通知已关闭，到点仍会出现应用内提示。").font(.caption).foregroundStyle(.secondary)
+      }
+      Toggle("减少环境动效", isOn: $model.calm)
+      Divider()
+      HStack {
+        Text("夹面包的动作节奏")
+        Spacer()
+        Text("\(model.pace) 帧/秒").foregroundStyle(.secondary)
+      }
+      Picker("动作帧率", selection: $model.pace) {
+        ForEach([4, 8, 12], id: \.self) { fps in Text("\(fps)").tag(fps) }
+      }.pickerStyle(.segmented).labelsHidden()
+      Text("在「试营业」中可以比较不同节奏。")
+        .font(.caption).foregroundStyle(.secondary)
+    }
+    .toggleStyle(.switch)
+    .tint(Color(hex: 0x477F69))
+    .controlSize(.small)
+    .frame(width: 264).padding(23)
+    .task {
+      await model.reminder.updateStatus()
+      denied = model.reminder.authorization == .denied
+    }
+  }
+}

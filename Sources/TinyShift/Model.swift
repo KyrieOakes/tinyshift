@@ -1,0 +1,194 @@
+import AppKit
+import Combine
+import SwiftUI
+import TinyShiftCore
+
+@MainActor
+final class Model: ObservableObject {
+  enum Page { case home, stats }
+  let clock = SessionClock()
+  let reminder: Reminder
+  private let store: ArchiveStore?
+  private let defaults: UserDefaults
+  private var archive = Archive()
+  private var diskReadable = true
+  private var pulse: Timer?
+  private var shouldResume = false
+  private var pendingNotification: String?
+
+  @Published var page: Page = .home
+  @Published var market: Market { didSet { defaults.set(market.rawValue, forKey: "market") } }
+  @Published var focusMinutes: Int { didSet { defaults.set(focusMinutes, forKey: "focusMinutes") } }
+  @Published var restMinutes: Int { didSet { defaults.set(restMinutes, forKey: "restMinutes") } }
+  @Published var notify: Bool { didSet { defaults.set(notify, forKey: "notify") } }
+  @Published var sound: Bool { didSet { defaults.set(sound, forKey: "sound") } }
+  @Published var autoExpand: Bool { didSet { defaults.set(autoExpand, forKey: "autoExpand") } }
+  @Published var calm: Bool { didSet { defaults.set(calm, forKey: "calm") } }
+  @Published var pace: Int { didSet { defaults.set(pace, forKey: "pace") } }
+  @Published var preview = false
+  @Published private(set) var session: Session?
+  @Published private(set) var secondsLeft = 0
+  @Published private(set) var sold = 0
+  @Published var confirmingStop = false
+  @Published var storageIssue: String?
+  @Published var didFinish = false
+  var startWindow: (() -> Void)?
+  var endWindow: (() -> Void)?
+  var revealWindow: (() -> Void)?
+  var closeWindow: (() -> Void)?
+
+  var records: [ShiftRecord] { archive.records }
+  var elapsed: Double { session?.elapsed(at: clock.now) ?? 0 }
+
+  init(defaults: UserDefaults = .standard, store: ArchiveStore?, allowSystemAlerts: Bool) {
+    self.defaults = defaults
+    self.store = store
+    self.reminder = Reminder(enabled: allowSystemAlerts)
+    defaults.register(defaults: [
+      "focusMinutes": 40, "restMinutes": 10, "autoExpand": true,
+      "notify": true, "sound": true, "calm": false, "pace": 8,
+    ])
+    market = Market(rawValue: defaults.string(forKey: "market") ?? "") ?? .spring
+    focusMinutes = min(120, max(1, defaults.integer(forKey: "focusMinutes")))
+    restMinutes = min(120, max(1, defaults.integer(forKey: "restMinutes")))
+    notify = defaults.bool(forKey: "notify")
+    sound = defaults.bool(forKey: "sound")
+    autoExpand = defaults.bool(forKey: "autoExpand")
+    calm = defaults.bool(forKey: "calm")
+    pace =
+      [4, 8, 12].contains(defaults.integer(forKey: "pace")) ? defaults.integer(forKey: "pace") : 8
+    if let store {
+      do { archive = try store.read() } catch {
+        diskReadable = false
+        storageIssue = "无法读取学习记录。原文件已保留，本次启动的记录只在内存中保存。"
+      }
+    }
+    reminder.tapped = { [weak self] id in self?.handleNotification(id) }
+  }
+
+  func restore() {
+    guard var active = archive.active else { return }
+    market = active.market
+    active.advance(to: clock.now)
+    show(active)
+    if let key = pendingNotification { handleNotification(key) }
+  }
+
+  func minutes(_ mode: Mode) -> Int { mode == .focus ? focusMinutes : restMinutes }
+
+  func start(_ mode: Mode) {
+    guard session == nil && !preview else { return }
+    let new = Session(
+      mode: mode, market: market, minutes: minutes(mode), now: clock.now,
+      seed: UInt64.random(in: UInt64.min...UInt64.max))
+    didFinish = false
+    show(new)
+    if autoExpand { startWindow?() }
+  }
+
+  private func show(_ updated: Session) {
+    pulse?.invalidate()
+    pulse = nil
+    session = updated
+    archive.store(updated)
+    save()
+    updateReadout(updated)
+    if updated.isRunning {
+      reminder.arm(updated, notify: notify, play: sound, clock: clock)
+      let timer = Timer(timeInterval: 0.12, repeats: true) { [weak self] _ in
+        MainActor.assumeIsolated { self?.tick() }
+      }
+      timer.tolerance = 0.035
+      RunLoop.main.add(timer, forMode: .common)
+      pulse = timer
+    }
+  }
+
+  func tick() {
+    guard var active = session, active.isRunning else { return }
+    if active.advance(to: clock.now) {
+      show(active)
+      reminder.finish()
+    } else {
+      updateReadout(active)
+    }
+  }
+
+  private func updateReadout(_ active: Session) {
+    let elapsed = active.elapsed(at: clock.now)
+    let remaining = max(0, Int(ceil(active.duration - elapsed)))
+    if remaining != secondsLeft { secondsLeft = remaining }
+    let amount = active.plan?.snapshot(at: elapsed).inventory.sold ?? 0
+    if amount != sold { sold = amount }
+  }
+
+  func togglePause() {
+    tick()
+    guard var active = session, active.ended == nil, !confirmingStop else { return }
+    if active.paused {
+      active.resume(at: clock.now)
+    } else {
+      active.pause(at: clock.now)
+      if active.completed {
+        show(active)
+        reminder.finish()
+        return
+      }
+      reminder.cancel(id: active.id)
+    }
+    show(active)
+  }
+
+  func askToStop() {
+    tick()
+    guard let s = session, s.ended == nil, !confirmingStop else { return }
+    shouldResume = s.isRunning
+    if shouldResume { togglePause() }
+    confirmingStop = session?.paused == true
+  }
+
+  func cancelStop() {
+    confirmingStop = false
+    if shouldResume && session?.paused == true { togglePause() }
+    shouldResume = false
+  }
+
+  func endEarly() {
+    confirmingStop = false
+    guard var active = session, !active.completed else { return }
+    active.endEarly(at: clock.now)
+    archive.store(active)
+    home()
+  }
+
+  func home() {
+    guard let s = session else { return }
+    pulse?.invalidate()
+    pulse = nil
+    didFinish = s.completed
+    reminder.cancel(id: s.id)
+    archive.store(nil)
+    save()
+    page = .home
+    session = nil
+    endWindow?()
+  }
+
+  func handleNotification(_ key: String) {
+    guard let s = session else {
+      if archive.active?.id.uuidString == key { pendingNotification = key }
+      return
+    }
+    pendingNotification = nil
+    guard s.id.uuidString == key, !s.paused else { return }
+    tick()
+    guard session?.completed == true else { return }
+    revealWindow?()
+    home()
+  }
+
+  func save() {
+    guard diskReadable, let store else { return }
+    do { try store.write(archive) } catch { storageIssue = "保存失败，记录暂时保留在本次运行中。请检查可用空间和文件权限。" }
+  }
+}

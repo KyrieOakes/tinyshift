@@ -9,6 +9,7 @@ let package = Package(
     .target(name: "TinyShiftCore"),
     .target(
       name: "BakeryScene", dependencies: ["TinyShiftCore"], resources: [.copy("Resources/Art")]),
+    .executableTarget(name: "TinyShift", dependencies: ["TinyShiftCore", "BakeryScene"]),
     .executableTarget(name: "ScenePreview", dependencies: ["TinyShiftCore", "BakeryScene"]),
     .testTarget(name: "TinyShiftCoreTests", dependencies: ["TinyShiftCore"]),
   ]
