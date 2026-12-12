@@ -52,7 +52,7 @@ struct SoundPanel: View {
       Divider()
       channel(
         "背景音乐", detail: market.night ? "窗边暖灯" : "糖霜初雪", icon: "music.note", on: $model.mix.music)
-      channel("动作音效", detail: "夹面包、装袋与收银", icon: "basket.fill", on: $model.mix.effects)
+      channel("动作音效", detail: "夹面包、装袋与递袋", icon: "basket.fill", on: $model.mix.effects)
       Divider()
       HStack(spacing: 9) {
         RoundAction(

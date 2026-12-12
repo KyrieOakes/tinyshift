@@ -26,11 +26,13 @@ final class SoundtrackTests: XCTestCase {
         times(of: .tongs), plan.orders.flatMap { order in order.items.indices.map(order.grip) })
       XCTAssertEqual(
         times(of: .tray), plan.orders.flatMap { order in order.items.indices.map(order.place) })
-      XCTAssertEqual(times(of: .coin), plan.orders.map(\.paid))
+      for order in plan.orders {
+        XCTAssertFalse(cues.contains { abs($0.at - order.paid) < 0.50 }, "Keep payment quiet")
+      }
       XCTAssertEqual(times(of: .handOver).count, plan.orders.count)
       XCTAssertEqual(times(of: .paper).count, plan.orders.count)
       XCTAssertTrue(cues.allSatisfy { $0.sound.channel == .effects })
-      XCTAssertEqual(cues.count, 2 * plan.total + 3 * plan.orders.count)
+      XCTAssertEqual(cues.count, 2 * plan.total + 2 * plan.orders.count)
       XCTAssertEqual(cues.first?.at, plan.orders[0].grip(0))
     }
   }
@@ -38,6 +40,6 @@ final class SoundtrackTests: XCTestCase {
   func testJustMusicAndCounterEffects() {
     XCTAssertEqual(SoundChannel.allCases, [.music, .effects])
     XCTAssertEqual(
-      Set(BakerySound.allCases), [.sugarSnow, .lamplight, .tongs, .tray, .paper, .coin, .handOver])
+      Set(BakerySound.allCases), [.sugarSnow, .lamplight, .tongs, .tray, .paper, .handOver])
   }
 }

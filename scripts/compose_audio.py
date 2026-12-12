@@ -216,9 +216,9 @@ def music(destination, evening):
         print(f"{name}  {len(data) / RATE:.2f}s  stereo")
 
 
-def effects(name, index):
-    rng = RNG(125 + index)
-    bus = np.zeros(round(RATE * (.86 if name == "Coin" else .62)))
+def effects(name, seed):
+    rng = RNG(seed)
+    bus = np.zeros(round(RATE * .62))
 
     def hit(start, freqs, amps, decay, attack, gain):
         span = min(decay * 5, len(bus) / RATE - start)
@@ -242,11 +242,6 @@ def effects(name, index):
         hit(0, [174, 346, 493, 900], [1, .85, .34, .26], .055, .003, 1)
         hit(.052, [226, 487, 650], [.5, .22, .24], .046, .002, .75)
         rustle(.003, .12, 550, 3150, .36)
-    elif name == "Coin":
-        for start, power, span in [(0, .62, .066), (.074, 1, .132)]:
-            hit(start, [1319, 1760, 2642, 3700, 5364], [1, .68, .22, .125, .064],
-                span, .003, power)
-            rustle(start, .036, 2100, 7200, .3)
     else:
         folds = [(0, .19, .86), (.13, .27, 1), (.32, .13, .55)] if name == "Paper" else [
             (0, .19, 1), (.104, .20, .48)]
@@ -259,12 +254,12 @@ def effects(name, index):
 
 def sounds(destination):
     # Short reflections keep all the countertop sounds in the same room.
-    volume = {"Tongs": -32, "Tray": -32, "Paper": -31, "Coin": -32, "HandOver": -33}
-    for index, name in enumerate(volume):
-        raw = effects(name, index)
+    recipe = {"Tongs": (125, -32), "Tray": (126, -32), "Paper": (127, -31), "HandOver": (129, -33)}
+    for name, (seed, volume) in recipe.items():
+        raw = effects(name, seed)
         wet = room(np.column_stack([raw, raw]).astype(np.float32), .42, .113).mean(axis=1)
         wet *= envelope(seconds(len(wet) / RATE), len(wet) / RATE, .0015, .04)
-        sound = level(wet, volume[name], .45)
+        sound = level(wet, volume, .45)
         write(destination / (name + ".wav"), sound)
         print(f"{name:16} {len(raw) / RATE:.3f}s  peak {np.max(np.abs(sound)):.3f}")
 

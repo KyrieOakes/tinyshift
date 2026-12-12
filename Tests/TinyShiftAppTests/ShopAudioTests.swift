@@ -55,9 +55,9 @@ final class ShopAudioTests: XCTestCase {
     XCTAssertNil(audio.nextWake)
     XCTAssertFalse(audio.isPlaying)
     XCTAssertEqual(output.stopped, Set(SoundChannel.allCases))
-    output.time = 58.55
+    output.time = 59.18
     audio.advance()
-    XCTAssertFalse(output.events.contains(.coin))
+    XCTAssertFalse(output.events.contains(.handOver))
   }
 
   @MainActor func testChangingChannelsDoesNotRestartMusicOrReplayOldEffects() async {
@@ -95,10 +95,13 @@ final class ShopAudioTests: XCTestCase {
     XCTAssertEqual(output.events, [.lamplight, .tongs])
     output.time = 58.62
     audio.advance()
-    XCTAssertEqual(output.events.last, .coin)
+    XCTAssertEqual(output.events, [.lamplight, .tongs])
     output.time = 58.68
     audio.advance()
     XCTAssertEqual(output.lastVolume[.music], 0)
+    output.time = 59.18
+    audio.advance()
+    XCTAssertEqual(output.events.last, .handOver)
     mix.volume = 0
     audio.setMix(mix)
     XCTAssertEqual(output.stopped, Set(SoundChannel.allCases))

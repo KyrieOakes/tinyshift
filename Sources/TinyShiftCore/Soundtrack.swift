@@ -17,13 +17,12 @@ public enum BakerySound: String, CaseIterable, Codable, Sendable {
   case tongs = "Tongs"
   case tray = "Tray"
   case paper = "Paper"
-  case coin = "Coin"
   case handOver = "HandOver"
 
   public var channel: SoundChannel {
     switch self {
     case .sugarSnow, .lamplight: return .music
-    case .tongs, .tray, .paper, .coin, .handOver: return .effects
+    case .tongs, .tray, .paper, .handOver: return .effects
     }
   }
 
@@ -62,7 +61,6 @@ public struct Soundtrack: Equatable, Encodable, Sendable {
         notes.append(SoundCue(order.place(index), .tray))
       }
       notes.append(SoundCue(order.pack - 0.14, .paper))
-      notes.append(SoundCue(order.paid, .coin))
       notes.append(SoundCue(order.offer + 0.12, .handOver))
     }
     cues = notes
