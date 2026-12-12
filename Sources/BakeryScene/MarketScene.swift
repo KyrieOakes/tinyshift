@@ -9,6 +9,7 @@ import TinyShiftCore
   let market: Market
   let plan: MarketPlan?
   let visits: [Visit]
+  let lines: [SoundCue]
   let neighbors: StreetLife?
   var dusk: Bool { market == .evening }
   var time = 0.0
@@ -27,6 +28,7 @@ import TinyShiftCore
   public init(market: Market, plan: MarketPlan?, trial: TrialClip? = nil) {
     self.market = market
     self.plan = trial?.plan ?? plan
+    lines = Soundtrack(market: market, plan: self.plan).cues.filter { $0.sound.channel == .voices }
     neighbors = self.plan.map { StreetLife(plan: $0, market: market) }
     if let trial {
       visits = [trial.visit]

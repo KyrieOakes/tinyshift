@@ -47,6 +47,10 @@ for source in "$art"/*.png "$art/Frames.json"; do
     if [[ "$source" == "$art/Visitors.png" ]]; then continue; fi
     cp -X "$source" "$contents/Resources/Art/"
 done
+mkdir -p "$contents/Resources/Sound"
+for source in Sources/BakeryScene/Resources/Sound/*.{wav,m4a}; do
+    cp -X "$source" "$contents/Resources/Sound/"
+done
 for size in 16 32 128 256 512; do
     /usr/bin/sips -z "$size" "$size" "$art/AppIcon.png" --out "$icons/icon_${size}x${size}.png" >/dev/null
     twice=$((size*2))

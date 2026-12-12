@@ -1,3 +1,3 @@
-# Optional artwork checks only. The Mac app is standalone.
+# Optional art checks and offline audio synthesis. The Mac app is standalone.
 Pillow==12.3.0
 numpy==2.5.4

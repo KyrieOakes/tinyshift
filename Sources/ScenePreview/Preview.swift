@@ -19,7 +19,7 @@ struct Preview {
     }
     let raw = arguments.contains("--raw")
     let target = URL(fileURLWithPath: value("output", "dist/proofs"), isDirectory: true)
-    if !raw {
+    if !raw && !arguments.contains("--soundtrack") {
       try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
     }
     let seed = UInt64(value("seed", "71")) ?? 71
@@ -36,6 +36,13 @@ struct Preview {
     let clip = section.map { TrialClip(market: market, section: $0, guest: animal) }
     let plan = clip?.plan ?? MarketPlan(minutes: minutes, seed: seed)
     let rest = arguments.contains("--rest")
+    if arguments.contains("--soundtrack") {
+      let score = Soundtrack(market: market, plan: rest ? nil : plan)
+      let encoder = JSONEncoder()
+      encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+      FileHandle.standardOutput.write(try encoder.encode(score))
+      return
+    }
     let mode = PlaybackRate(stored: Int(value("rate", value("fps", ""))) ?? 0)
     let fps = Double(value("fps", String(mode.rawValue))) ?? 0
     guard fps > 0 && fps <= 120 else {

@@ -9,8 +9,9 @@ extension MarketScene {
       at: time, order: order, after: after, reply: answering, calm: reducedMotion)
     let bunny = layout.rabbit(
       at: time, order: order, after: after, reply: answering, calm: reducedMotion)
-    let f = fox.body
-    let b = bunny.body
+    var f = fox.body
+    var b = bunny.body
+    if !reducedMotion { expression(fox: &f, rabbit: &b) }
     stamp(
       art.get("Aprons", 1), f.joint(-58, -35), scale: 0.656 * f.unit, angle: fox.tail * sign,
       mirror: dusk, warm: true)
@@ -79,6 +80,28 @@ extension MarketScene {
       }
     }
     drawBell()
+  }
+
+  /// Match the open/closed mouth art to the recorded syllables. Seeking or
+  /// muting a channel never changes the animation at a given time.
+  private func expression(fox: inout BakerPose, rabbit: inout BakerPose) {
+    guard let line = lines.last(where: { $0.at <= time }) else { return }
+    let t = time - line.at
+    guard t < 0.63 else { return }
+    let nod = 2.6 * sin(.pi * t / 0.63)
+    switch line.sound {
+    case .tomatoHum:
+      fox.quiet = true
+      fox.nod += nod
+      fox.blink = fox.blink || (0.10...0.39).contains(t)
+    case .tomatoHello, .tomatoReply:
+      fox.quiet = !((0.05...0.15).contains(t) || (0.28...0.48).contains(t))
+      fox.nod += nod
+    case .baiHello, .baiReply, .baiThanks:
+      rabbit.quiet = !((0.03...0.16).contains(t) || (0.23...0.49).contains(t))
+      rabbit.nod += nod
+    default: break
+    }
   }
 
   private func shoulderShade(_ neck: Point, _ s: Double) {
