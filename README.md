@@ -27,7 +27,7 @@ scripts/build-app.sh
 open dist/TinyShift.app
 ```
 
-构建脚本生成本机临时签名的独立应用包。没有开发者证书签名和公证。正式版把记录存进 `~/Library/Application Support/TinyShift/history.json`，设置由系统偏好存储保存。丢失或移走工作目录不影响已经打包的应用。
+构建脚本生成本机临时签名的独立应用包。未使用开发者证书，也未做公证。若仓库在云盘同步的桌面，脚本会先在系统临时目录完成严格签名检查。同步服务可能给移入桌面的应用附加 Finder 信息。复制交付版时使用未同步的位置并再次验签。正式版把记录存进 `~/Library/Application Support/TinyShift/history.json`，设置由系统偏好存储保存。丢失或移走工作目录不影响已经打包的应用。
 
 调试体验使用隔离版。它不写学习记录，不请求系统通知权限，默认不全屏、不播放声音。
 

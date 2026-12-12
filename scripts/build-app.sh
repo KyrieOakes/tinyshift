@@ -1,5 +1,5 @@
 #!/bin/bash
-# Local, ad hoc signed build. Only touches the project's own build and dist directories.
+# Local, ad hoc signed build. Assemble in a private system temp directory and install in dist/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 configuration=release
@@ -26,13 +26,15 @@ fi
 swift build --configuration "$configuration" --product TinyShift
 bin="$(swift build --configuration "$configuration" --show-bin-path)"
 mkdir -p dist
-tmp=$(mktemp -d ".build/package.XXXXXXXX")
+# File providers on a synced Desktop may add FinderInfo to a new .app before
+# signing finishes. Do not strip attributes from any user files or source assets.
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/TinyShift.package.XXXXXXXX")
 app="$tmp/$name.app"
 contents="$app/Contents"
 icons="$tmp/AppIcon.iconset"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$icons"
 /usr/bin/ditto --norsrc --noextattr "$bin/TinyShift" "$contents/MacOS/TinyShift"
-cp Packaging/Info.plist "$contents/Info.plist"
+cp -X Packaging/Info.plist "$contents/Info.plist"
 if [[ "$configuration" == debug ]]; then
     /usr/bin/plutil -replace CFBundleIdentifier -string "$identifier" "$contents/Info.plist"
     /usr/bin/plutil -replace CFBundleDisplayName -string "$name" "$contents/Info.plist"
@@ -40,7 +42,11 @@ if [[ "$configuration" == debug ]]; then
 fi
 /usr/bin/plutil -lint "$contents/Info.plist"
 mkdir -p "$contents/Resources/Art"
-cp "$art"/*.png "$art/Frames.json" "$contents/Resources/Art/"
+for source in "$art"/*.png "$art/Frames.json"; do
+    # The first full-body walk sheet stays in the repository as an art reference.
+    if [[ "$source" == "$art/Visitors.png" ]]; then continue; fi
+    cp -X "$source" "$contents/Resources/Art/"
+done
 for size in 16 32 128 256 512; do
     /usr/bin/sips -z "$size" "$size" "$art/AppIcon.png" --out "$icons/icon_${size}x${size}.png" >/dev/null
     twice=$((size*2))
@@ -56,5 +62,9 @@ if ! mv "$app" "$target"; then
     if [[ -d "$tmp/previous.app" ]]; then mv "$tmp/previous.app" "$target"; fi
     exit 1
 fi
+# Some cloud-synced folders attach Finder metadata again immediately after
+# installation. Verify installed code and sealed resources as well as the
+# strict check above on the unadorned bundle.
+/usr/bin/codesign --verify --verbose "$target"
 rm -r "$tmp"
 echo "$PWD/$target"
