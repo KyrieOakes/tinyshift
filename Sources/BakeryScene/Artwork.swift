@@ -100,7 +100,7 @@ struct Cell {
     let working: CGImage
     let downsample: Double
     switch name {
-    case "Goods": downsample = 627 / Double(cg.width)
+    case "Goods", "Aprons": downsample = 627 / Double(cg.width)
     case "Strollers", "Neighbors": downsample = distant ? 0.115 : 0.56
     default: downsample = 1
     }
@@ -123,7 +123,7 @@ struct Cell {
     }
     let whole = SKTexture(cgImage: working)
     whole.filteringMode = .linear
-    whole.usesMipmaps = name == "Goods"
+    whole.usesMipmaps = name == "Goods" || name == "Aprons"
     let width = Double(cg.width)
     let height = Double(cg.height)
     let cells: [Cell]
@@ -134,7 +134,7 @@ struct Cell {
           width: Double(f[2] - f[0]) / width, height: Double(f[3] - f[1]) / height)
         let part = SKTexture(rect: bounds, in: whole)
         part.filteringMode = .linear
-        part.usesMipmaps = name == "Goods"
+        part.usesMipmaps = name == "Goods" || name == "Aprons"
         return Cell(texture: part, values: f)
       }
     } else {
@@ -144,6 +144,7 @@ struct Cell {
     return cells[index]
   }
 
+  lazy var bakers = BakerArt()
   lazy var springCorner = Self.shopCorner(.spring)
   lazy var eveningCorner = Self.shopCorner(.evening)
   lazy var trees = Self.distantEdge(.spring)

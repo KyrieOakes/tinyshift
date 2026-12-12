@@ -32,6 +32,11 @@ def check_atlas(name: str, frames: list[list[int]]) -> int:
 def main() -> None:
     recipes = json.loads((ART / "Frames.json").read_text())
     count = sum(check_atlas(name, frames) for name, frames in recipes.items())
+    # Apron pivots, two sleeves, a bag opening, both paws and the tongs' hinge.
+    aprons = recipes["Aprons"]
+    assert list(map(len, aprons)) == [8, 6, 8, 8, 8, 8, 6, 6, 8]
+    assert all(aprons[i][7] > aprons[i][5] for i in (3, 4)), "inverted sleeve"
+    assert aprons[8][6] - aprons[8][4] == 305, "wrong tong span"
     for name in ("Strollers", "Neighbors"):
         frames = recipes[name]
         # Four walkers per sheet. Each needs a hip, shoulder, sleeve pivot and sole.
@@ -53,6 +58,8 @@ def main() -> None:
                     assert png.size == (1585, 992)
                 if path.stem in ("FoxCarry", "BunnyLift"):
                     assert png.size == (1536, 1024)
+                if path.stem == "Aprons":
+                    assert png.size == (1254, 1254)
                 if path.stem == "Notices":
                     assert png.size == (1774, 887)
                 if path.stem == "AppIcon":

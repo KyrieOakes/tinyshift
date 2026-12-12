@@ -296,3 +296,25 @@ Rows from top to bottom:
 3. Plump gray chinchilla mouse with round pink ears, light violet woollen coat with lilac buttons, pale yellow scarf. Lilac sleeve gray paw. Burgundy boot.
 4. Plump little black and white penguin, tangerine beak, butter yellow fisherman beanie and orange knitted sweater. Orange sleeve with a black flipper tip. A single deep orange webbed foot with flat sole, no shoe.
 ```
+
+## Aprons.png
+
+内置 ImageGen 参考 Tomato、Bunny、Goods 和 FoxCarry 绘制的独立衣装、尾巴、袖子、爪子与道具。正常模式使用这些部件，脸部取自原角色图。低能耗模式保留原图集。
+
+```text
+Use case: stylized-concept, matching an existing handmade plush bakery. Make a production TRANSPARENT PNG sprite atlas of SEPARATE COSTUME PIECES AND ACCESSORIES for animated miniature cloth puppets. Use image 1 as exact FOX reference for denim, embroidery, sweater, scarf, tail and orange fur. Use image 2 as exact BUNNY reference for cream plush, puffy sleeves and yellow dress. Use image 3 for the tiny brown bag with one stamped wheat sprig. Use image 4 only for the look of the silver bakery tongs. All objects need the exact same finely detailed, sunny plush toy realism with gently highlighted fabric and fibers as the references, 3/4 view facing a little to viewer's RIGHT. No faces or heads here — these are isolated reusable toy clothes, a fluffy tail and hand props like a catalog of new doll accessories on clear alpha.
+Exactly 9 completely SEPARATE cutouts. One item in each of nine evenly sized SQUARE tiles, 3 rows × 3 columns grid, one SQUARE canvas. Center every item in its own invisible square, as large as possible without clipping or touching its neighbors, clean negative space around each object and between rows. Objects are ready to rig, no ground, no backdrops, no drop shadows outside objects, no guides, no labels, text or outlines. No grid lines.
+TOP ROW left to right
+1. The fox's small, round, stuffed TORSO only, like an armless sleeveless doll's garment all the way to the waist with a WIDE flat bottom hem. Exact blue denim bib apron embroidered with gold wheat, two brass strap buttons and front pocket, cream knit shirt and golden-yellow polka-dot neckerchief tied on the LEFT. Show whole outfit, see reference 1. No tail, arms, legs or head.
+2. The fox's BIG fluffy curved upright russet SQUIRREL-LIKE FOX TAIL ONLY. Match reference 1 with a large ivory fuzzy tip to the upper LEFT, deep orange body arching up on the left, and curving to a smaller tapered root at bottom RIGHT. No body.
+3. The rabbit's little stuffed TORSO only. A sleeveless doll's complete butter-yellow short pleated pinafore, cream sweater bodice and collar, cute heart-embroidered front pocket edged in lace. Two straps with buttons. Natural flared skirt. No arms, head, ears or feet. Match reference 2.
+MIDDLE ROW left to right
+4. One detached soft SHORT rolled cream cable-knit sweater SLEEVE. Stands upright with a rounded top shoulder, plush gentle cylindrical shape, thick soft folded rolled cuff at BOTTOM. No paw, no fur, no other clothing.
+5. One detached short, PUFFY ivory blouse SLEEVE of the bunny. Upholstered soft and plump, upright with rounded dome shoulder at TOP and small ruffled elastic gathered ivory cuff at BOTTOM, just like reference 2. No paw or hand.
+6. One small upright OPEN brown kraft paper bag, facing front with a little of its side panel visible, dark wheat sprig stamp in the center, the open empty mouth facing up clearly visible. No handles. Match the folded bag in reference 3 but now OPEN to receive a croissant.
+BOTTOM ROW left to right
+7. Just one tiny russet orange fuzzy FOX toy paw, plump oval mitten in a relaxed closed grip, no thumb, no pads visible, no sleeve. Warm orange hairs.
+8. Just one tiny warm white plush BUNNY toy paw, a plump slightly oval mitten in a relaxed closed grip, no thumb or pads visible, no sleeve. Match the bunny's ivory fur.
+9. One tiny pair of shiny silver stainless steel bakery TONGS, in profile horizontal. Curved closed rounded hinge on the LEFT and two thin steel arms splaying a little apart, scalloped spoon tips on the RIGHT. Exactly the same shape as in image 4. No paw or sleeve, no food.
+Entire canvas MUST be transparent. All nine objects separated and completely visible. No assembled animals. No humans.
+```

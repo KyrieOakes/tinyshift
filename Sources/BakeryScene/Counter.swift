@@ -2,22 +2,15 @@ import Foundation
 import TinyShiftCore
 
 extension MarketScene {
-  // Coordinates are local to each painted counter. Only the fox faces the opposite
-  // direction at dusk. Type, the bunny, and interacting hands retain their orientation.
-  var foxBase: Point { dusk ? Point(x: 616, y: 666) : Point(x: 340, y: 557) }
-  var bunnyBase: Point { dusk ? Point(x: 291, y: 663) : Point(x: 670, y: 545) }
-  var foxScale: Double { dusk ? 0.96 : 0.85 }
-  var bunnyScale: Double { dusk ? 0.85 : 0.745 }
-  var counterScale: Double { dusk ? 1.10 : 1 }
-  var trayBase: Point { dusk ? Point(x: 308, y: 675) : Point(x: 654, y: 545) }
-  var sign: Double { dusk ? -1 : 1 }
-
-  func bin(_ index: Int) -> Point {
-    let i = Double(index)
-    return dusk
-      ? Point(x: 774 - 162 * i, y: 639 + i * 7)
-      : Point(x: 229 + 151 * i, y: 565 - i * 14)
-  }
+  var layout: CounterLayout { CounterLayout(dusk: dusk) }
+  var foxBase: Point { layout.foxBase }
+  var bunnyBase: Point { layout.bunnyBase }
+  var foxScale: Double { layout.foxScale }
+  var bunnyScale: Double { layout.bunnyScale }
+  var counterScale: Double { layout.counterScale }
+  var trayBase: Point { layout.trayBase }
+  var sign: Double { layout.sign }
+  func bin(_ index: Int) -> Point { layout.bin(index) }
 
   func resting() {
     let sip = !reducedMotion && time.truncatingRemainder(dividingBy: 11.5) > 9.65
@@ -25,10 +18,17 @@ extension MarketScene {
     let f = art.get("Teatime", sip ? 1 : 0)
     let b = art.get("Teatime", nap ? 3 : 2)
     let drift = reducedMotion ? 0 : sin(time * 1.7)
+    let full = playback == .normal && !reducedMotion
+    let foxSway = full ? 0.016 * sin(time * 1.13) : 0
+    let rabbitSway = full ? 0.019 * sin(time * 0.93 + 1.1) : 0
     shadow(foxBase, 262, 34)
     shadow(bunnyBase, 235, 39)
-    stamp(f, foxBase.offset(0, 1.9 * drift), scale: foxScale * 0.62, mirror: dusk, warm: true)
-    stamp(b, bunnyBase.offset(0, -1.5 * drift), scale: bunnyScale * 0.64, mirror: !dusk, warm: true)
+    stamp(
+      f, foxBase.offset(0, 1.9 * drift), scale: foxScale * 0.62, angle: foxSway, mirror: dusk,
+      warm: true)
+    stamp(
+      b, bunnyBase.offset(0, -1.5 * drift), scale: bunnyScale * 0.64, angle: rabbitSway,
+      mirror: !dusk, warm: true)
     let table = dusk ? Point(x: 478, y: 671) : Point(x: 498, y: 565)
     shadow(table.offset(0, 23), 252, 44)
     stamp(art.get("Goods", 4), table, width: 210, height: 74, warm: true)
@@ -43,6 +43,10 @@ extension MarketScene {
     shadow(foxBase, 253, 46, 0.50)
     shadow(bunnyBase, 225, 44, 0.55)
 
+    if playback == .normal {
+      animatedCounter(plan, frame)
+      return
+    }
     var grip: Grip?
     if let order, case .picking(let index) = frame.service {
       grip = pick(order, index, now)
@@ -96,13 +100,17 @@ extension MarketScene {
         }
       }
     }
+    drawBell()
+  }
+
+  func drawBell() {
     let bell = dusk ? Point(x: 202, y: 662) : Point(x: 770, y: 520)
     shadow(bell.offset(0, 26), 91, 21)
     stamp(art.get("Goods", 8), bell, width: 62, warm: true)
   }
 
   /// Reserve the most accessible spot near the center of the basket for the last piece.
-  private func displayBasket(_ kind: Loaf, count: Int) {
+  func displayBasket(_ kind: Loaf, count: Int) {
     let p = bin(kind.rawValue)
     let w = 157 * counterScale
     let h = 98 * counterScale
@@ -113,6 +121,11 @@ extension MarketScene {
       (-37, -35), (5, -52), (38, -48), (-22, -54), (24, -56),
     ]
     for i in (0..<min(count, pile.count)).reversed() {
+      if playback == .normal, i == 0 {
+        // The front loaf is already between the tips when grip transfers ownership.
+        bread(kind, p.offset(0, -15), w: 75 * counterScale, tilt: -0.12)
+        continue
+      }
       let (dx, dy) = pile[i]
       let spot = p.offset(Double(dx) * counterScale, Double(dy) * counterScale)
       let size = (kind == .croissant ? 69.0 : 60.0) * counterScale
@@ -126,7 +139,7 @@ extension MarketScene {
       warm: true)
   }
 
-  private func bread(_ kind: Loaf, _ p: Point, w: Double, tilt: Double) {
+  func bread(_ kind: Loaf, _ p: Point, w: Double, tilt: Double) {
     var width = w
     var angle = tilt
     if kind == .baguette {

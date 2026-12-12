@@ -12,6 +12,7 @@ import TinyShiftCore
   let neighbors: StreetLife?
   var dusk: Bool { market == .evening }
   var time = 0.0
+  var answering: Double?
   var replying = false
   public var reducedMotion = false
   public var playback: PlaybackRate = .normal
@@ -54,6 +55,7 @@ import TinyShiftCore
     stamp(
       art.lettering, dusk ? Point(x: 597, y: 150) : Point(x: 547, y: 106),
       width: dusk ? 247 : 333, angle: dusk ? 0.079 : 0.026)
+    answering = nil
     replying = false
     if !reducedMotion { streetLife() }
     street()

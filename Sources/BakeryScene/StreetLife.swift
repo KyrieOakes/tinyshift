@@ -181,6 +181,11 @@ extension MarketScene {
   func streetLife() {
     guard let people = neighbors?.active(at: time), !people.isEmpty else { return }
     replying = people.contains { $0.receivesReply(at: time) }
+    if let hello = people.first(where: {
+      $0.waves && !$0.rightward && (0.12..<1.79).contains(time - $0.waveStart)
+    }) {
+      answering = time - hello.waveStart - 0.12
+    }
     func cover(_ piece: SceneryPiece) { stamp(piece.cell, piece.center) }
     // Draw each depth plane once. A companion a few paces farther down the road
     // may be either in front or behind, depending on the direction of travel.

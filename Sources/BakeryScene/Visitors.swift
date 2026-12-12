@@ -71,15 +71,16 @@ extension MarketScene {
       let num = guest.rawValue * 3 + 1
       let coin = art.get("Shopping", num).tip ?? Point(x: -110, y: -232)
       let from = p.offset(coin.x * size, coin.y * size)
-      let to = pos.offset(138 * bunnyScale, -225 * bunnyScale)
+      let to =
+        playback == .normal ? layout.coinSpot : pos.offset(138 * bunnyScale, -225 * bunnyScale)
       let f = ease((t - order.paid + 0.32) / 0.32)
       let spot = from.toward(to, fraction: f).offset(0, -sin(.pi * f) * 13)
       stamp(art.get("Goods", 6), spot, width: 34, angle: f * 0.21, warm: true)
     }
-    if left < 0.33 {
+    if left < 0.33 || (playback == .normal && left == 0.33) {
       // A closed bag passes through the customer's outstretched paws before
       // meeting the bag in the first carrying pose. No duplicate bag is drawn.
-      let start = pos.offset(18 + 130 * bunnyScale, 10 - 93 * bunnyScale)
+      let start = layout.offerSpot
       let hand = p.offset(-107 * size, -209 * size)
       let chest = p.offset(-90 * size, -128 * size)
       let f = ease((0.33 - left) / 0.33)
