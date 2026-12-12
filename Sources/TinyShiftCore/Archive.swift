@@ -14,6 +14,13 @@ public struct Archive: Codable, Equatable, Sendable {
       records.append(record)
     }
   }
+
+  /// Day boundaries come from the user's calendar, including 23- and 25-hour days.
+  public func clearing(_ day: DateInterval) -> Archive {
+    var result = self
+    result.records = records.compactMap { $0.removing(day) }
+    return result
+  }
 }
 
 public struct ArchiveStore: Sendable {
@@ -25,11 +32,27 @@ public struct ArchiveStore: Sendable {
     return try JSONDecoder().decode(Archive.self, from: Data(contentsOf: url))
   }
 
-  public func write(_ archive: Archive) throws {
+  /// Cooperating app instances must not restore a cleared history on their next save.
+  public func write(_ archive: Archive, replacing expected: Archive? = nil) throws {
     try FileManager.default.createDirectory(
       at: url.deletingLastPathComponent(),
       withIntermediateDirectories: true)
-    try JSONEncoder().encode(archive).write(to: url, options: .atomic)
+    let data = try JSONEncoder().encode(archive)
+    var coordinationError: NSError?
+    var result: Result<Void, Error>?
+    NSFileCoordinator().coordinate(
+      writingItemAt: url, options: .forReplacing, error: &coordinationError
+    ) { file in
+      result = Result {
+        if let expected, try ArchiveStore(url: file).read() != expected {
+          throw CocoaError(.fileWriteFileExists)
+        }
+        try data.write(to: file, options: .atomic)
+      }
+    }
+    if let coordinationError { throw coordinationError }
+    guard let result else { throw CocoaError(.fileWriteUnknown) }
+    try result.get()
   }
 }
 
@@ -66,13 +89,14 @@ public struct Week: Sendable {
     let end = days[6].interval.end
     var sum: Double = 0
     var count = 0
-    for record in records where record.ended >= start {
+    for record in records where (record.ended ?? record.segments.last?.end ?? .distantPast) >= start
+    {
       for i in days.indices {
         let day = days[i].interval
         for segment in record.segments {
           days[i].seconds += day.intersection(with: segment)?.duration ?? 0
         }
-        if record.ended >= day.start && record.ended < day.end {
+        if let ended = record.ended, ended >= day.start && ended < day.end {
           if record.completed {
             sum += record.duration
             count += 1

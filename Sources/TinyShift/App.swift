@@ -32,8 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       {
         let defaults = UserDefaults(suiteName: "TinyShift.Demo.\(UUID())")!
         model = Model(
-          defaults: defaults, store: nil, allowSystemAlerts: false, soundOutput: DeviceAudio())
-        model.autoExpand = false
+          defaults: defaults, store: nil, allowSystemAlerts: false, soundOutput: DeviceAudio(),
+          startsFullScreen: false)
       } else {
         model = Model(store: archive, allowSystemAlerts: true, soundOutput: DeviceAudio())
       }
@@ -146,7 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
   func windowWillExitFullScreen(_ notification: Notification) { automaticFullScreen = false }
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    if model.preview { model.preview = false }
+    model.closeDeveloperMode()
     if model.session != nil {
       sender.orderOut(nil)
       return false
@@ -196,6 +196,7 @@ struct RootView: View {
   @Environment(\.accessibilityReduceMotion) private var reduced
   let fullScreen: () -> Void
   var body: some View {
+    let modal = model.board != nil || model.developerPanel != nil
     ZStack {
       model.market.paper.ignoresSafeArea()
       if let session = model.session {
@@ -207,19 +208,34 @@ struct RootView: View {
         TrialView().transition(.opacity)
       } else {
         Home().transition(.opacity)
-          .blur(radius: model.board == nil ? 0 : 4)
-          .disabled(model.board != nil)
-          .accessibilityHidden(model.board != nil)
-        if let board = model.board {
-          BakeryNotice(board: board)
-            .transition(.opacity)
-            .zIndex(4)
+          .blur(radius: modal ? 4 : 0)
+          .disabled(modal)
+          .accessibilityHidden(modal)
+        if modal {
+          ZStack(alignment: .top) {
+            if let panel = model.developerPanel {
+              DeveloperNotice(panel: panel)
+              if panel == .tools { DeveloperExitButton().padding(.top, 22) }
+            } else if let board = model.board {
+              BakeryNotice(board: board)
+            }
+          }
+          .accessibilityElement(children: .contain)
+          .accessibilityAddTraits(.isModal)
+          .transition(.opacity)
+          .zIndex(4)
         }
+      }
+    }
+    .overlay(alignment: .top) {
+      if model.developerMode && (model.preview || model.session != nil) {
+        DeveloperExitButton().padding(.top, 22)
       }
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: model.session?.id)
     .animation(reduced ? nil : .easeInOut(duration: 0.25), value: model.preview)
     .animation(reduced ? nil : .easeOut(duration: 0.18), value: model.board)
+    .animation(reduced ? nil : .easeOut(duration: 0.18), value: model.developerPanel)
     .alert(
       "本地记录",
       isPresented: Binding(

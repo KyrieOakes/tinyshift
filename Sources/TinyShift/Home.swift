@@ -17,17 +17,27 @@ struct Home: View {
       let space = min(34, max(14, geometry.size.height * 0.032))
       let box = min(width, (geometry.size.height - 156 - 2 * space) * 2.15 + 24)
       VStack(spacing: space) {
-        HStack(spacing: 16) {
+        HStack(spacing: model.developerMode ? 12 : 16) {
           HStack(spacing: 11) {
-            Picture.load("AppIcon", pixelLimit: 144).resizable().interpolation(.high)
-              .frame(width: 56, height: 56).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-              Text("TinyShift").font(.custom("Georgia-Bold", size: 28)).tracking(-0.55)
-              Text(Market.shopName).font(.system(size: 12, weight: .medium))
-                .tracking(1.4).foregroundStyle(market.muted)
+            Button(action: model.tapLogo) {
+              Picture.load("AppIcon", pixelLimit: 144).resizable().interpolation(.high)
+                .frame(width: 56, height: 56)
+            }
+            .buttonStyle(Pressure())
+            .accessibilityLabel("TinyShift 狐狸头像")
+            .help(model.developerMode ? "打开开发者工具" : "进入开发者模式")
+            if !(model.developerMode && model.page == .stats && box < 860) {
+              VStack(alignment: .leading, spacing: 3) {
+                Text("TinyShift").font(.custom("Georgia-Bold", size: 28)).tracking(-0.55)
+                Text(Market.shopName).font(.system(size: 12, weight: .medium))
+                  .tracking(1.4).foregroundStyle(market.muted)
+              }
             }
           }.fixedSize()
-          Spacer()
+          Spacer(minLength: 0)
+          if model.developerMode {
+            DeveloperExitButton().opacity(model.developerPanel == nil ? 1 : 0)
+          }
           if model.page == .home { scenePicker } else { WeekPicker(offset: $weekOffset) }
           SoundButton(size: 38)
           RoundAction(symbol: "gearshape", title: "偏好设置", size: 38, filled: true) {
@@ -116,8 +126,10 @@ struct Home: View {
         }.font(.system(size: 13, design: .rounded)).foregroundStyle(market.muted)
         Spacer()
         if model.page == .home {
-          smallButton("试营业", "play.circle") { model.preview = true }
-            .help("试看一单面包，不计入统计")
+          smallButton("试营业", model.developerMode ? "play.circle" : "lock") {
+            model.requestTrial()
+          }
+          .help(model.developerMode ? "试看一单面包，不计入统计" : "了解如何开启试营业")
           if model.didFinish {
             smallButton("结束今天", "moon.stars") {
               model.didFinish = false

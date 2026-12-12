@@ -6,6 +6,17 @@
 
 下面保留实际生成提示词，便于复核和重新制作。同一提示词的结果可能不同，新图需要重新标定。
 
+## DeveloperFox.png
+
+内置 ImageGen 以 `Notices.png` 左半边的番茄为参考，绘制了戴圆眼镜、抱着配方本的狐狸。透明成品放在 `Sources/BakeryScene/Resources/Art/DeveloperFox.png`，大小为 1254 × 1254。试营业指引、工具选项和清除结果共用这张图。进入开发者模式或清除数据前的询问使用原先带问号的番茄。
+
+```text
+Use case: identity-preserve
+Asset type: ONE isolated, transparent mascot portrait for the top of a small, warm stitched wooden sign in a cozy bakery app.
+Reference: Use ONLY the orange fox on the left half of the supplied portrait sheet as the character reference. Preserve exactly the same baby plush fox's face proportions, bright russet fuzzy fur, white muzzle, glistening dark round bead eyes, tiny triangular nose, fluffy ears, mustard polka-dot neckerchief, cream knit sweater and blue denim apron. Similar cheerful handcrafted stop-motion style. Ignore the bunny and remove the floating question mark.
+Create a delightful new pose for that same single fox as a little bakery developer. One sweet chubby fox looking straight at us with a gentle, clever open smile, wearing tiny round warm bronze wire-rim glasses low on the bridge of the nose, both eyes clearly visible, no glare. On the viewer's left it holds up one small plump paw, with little toasted brown paw pads showing, as if waving to guide us towards the top-left corner. On the viewer's right its other paw hugs a little tan recipe notebook with one simple embroidered wheat sprig, a short pencil tucked behind, no writing. Keep a hint of fluffy orange and white fox tail curving behind the torso. Warm honey morning window light from the upper left, balanced cream fill. Tactile plush detail at edges. Front view from waist up. Head large and cute, centered, ears tall and fully inside square with a narrow clear margin, both paws fully visible. Fill nearly the entire square. The bottom of the apron may run off the lower edge because the character peeks from behind the UI panel. Keep both paws and the notebook well above the lower 15 percent. No furniture, no sign, no labels, no letters, no logos, no bubbles, no symbols floating around, no other character. No floor, no scenery, no white border, no shadow outside the character. A single subject on a genuine transparent alpha background. Square 1024 by 1024 PNG.
+```
+
 ## MusicCovers.png
 
 内置 ImageGen 生成了一张完整的封面图集，应用资源位于 `Sources/BakeryScene/Resources/Art/MusicCovers.png`。按从左到右、从上到下的顺序，六格分别对应《糖霜初雪》《窗边暖灯》《窗台晨光》《麦田小径》《街角拿铁》《云朵慢行》。每格 512 × 512，曲名和风格由 SwiftUI 绘制，界面只取每格内部区域，避免边缘串色。

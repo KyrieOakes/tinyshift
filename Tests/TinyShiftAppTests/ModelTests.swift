@@ -6,7 +6,7 @@ import XCTest
 
 final class ModelTests: XCTestCase {
   @MainActor
-  private final class TestDay {
+  final class TestDay {
     let name = "TinyShift.Tests.\(UUID())"
     var date = Date(timeIntervalSinceReferenceDate: 800_000_000)
     var defaults: UserDefaults { UserDefaults(suiteName: name)! }
@@ -119,10 +119,13 @@ final class ModelTests: XCTestCase {
     app.endWindow = { collapsed += 1 }
     app.revealWindow = { revealed += 1 }
 
-    app.preview = true
+    app.tapLogo()
+    app.enterDeveloperMode()
+    app.requestTrial()
+    XCTAssertTrue(app.preview)
     app.start(.focus)
     XCTAssertNil(app.session)
-    app.preview = false
+    app.endTrial()
     app.start(.focus)
     app.start(.rest)
     XCTAssertEqual(expanded, 1)
@@ -417,11 +420,14 @@ extension ModelTests {
     app.dismissBoard()
     app.checkOpening()
     XCTAssertNil(app.board)
-    app.preview = true
+    app.tapLogo()
+    app.enterDeveloperMode()
+    app.requestTrial()
+    XCTAssertTrue(app.preview)
     day.advance(1200)
     app.checkOpening()
     XCTAssertNil(app.board)
-    app.preview = false
+    app.endTrial()
     XCTAssertEqual(app.board, .opening)
     app.focusMinutes = 45
     app.confirmBoard()

@@ -168,4 +168,72 @@ final class SessionTests: XCTestCase {
       XCTAssertEqual(week.completions, 0)
     }
   }
+
+  func testRemoveMondayKeepsSundayWorkWithoutMovingTheOutcome() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.firstWeekday = 2
+    cal.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+    let monday = try XCTUnwrap(cal.dateInterval(of: .weekOfYear, for: start)?.start)
+    let day = try XCTUnwrap(cal.dateInterval(of: .day, for: monday))
+    let before = monday.addingTimeInterval(-120)
+    var saved = Archive()
+    var cross = Session(mode: .focus, market: .spring, minutes: 1, now: before, seed: 8)
+    cross.advance(to: monday)
+    cross.confirm(at: monday.addingTimeInterval(60))
+    var paused = Session(mode: .focus, market: .evening, minutes: 40, now: before, seed: 9)
+    paused.pause(at: monday.addingTimeInterval(-90))
+    paused.endEarly(at: monday)
+    saved.store(cross)
+    saved.store(paused)
+    saved.store(nil)
+    let trimmed = saved.clearing(day)
+    XCTAssertEqual(trimmed, trimmed.clearing(day))
+    XCTAssertEqual(
+      try JSONDecoder().decode(Archive.self, from: JSONEncoder().encode(trimmed)), trimmed)
+    XCTAssertEqual(trimmed.records.map(\.duration), [120, 30])
+    XCTAssertTrue(trimmed.records.allSatisfy { $0.ended == nil && !$0.completed })
+    let sun = Week(containing: before, records: trimmed.records, calendar: cal)
+    XCTAssertEqual(sun.loaves, 2)
+    XCTAssertEqual(sun.seconds, 150)
+    XCTAssertEqual(sun.completions, 0)
+    XCTAssertEqual(sun.days.last?.partials, 0)
+    XCTAssertNil(sun.meanCompleted)
+    let mon = Week(containing: monday, records: trimmed.records, calendar: cal)
+    XCTAssertEqual(mon.loaves, 0)
+    XCTAssertEqual(mon.completions, 0)
+    XCTAssertEqual(mon.days.first?.partials, 0)
+    XCTAssertTrue(
+      trimmed.clearing(try XCTUnwrap(cal.dateInterval(of: .day, for: before))).records.isEmpty)
+  }
+
+  func testClearDayRespectsClockChangesAndBothEdgesOfTheLocalDay() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+    for (month, date, hours) in [(3, 8, 23), (11, 1, 25)] {
+      let noon = try XCTUnwrap(
+        cal.date(from: DateComponents(year: 2026, month: month, day: date, hour: 12)))
+      let boundary = try XCTUnwrap(cal.dateInterval(of: .day, for: noon))
+      XCTAssertEqual(boundary.duration, Double(hours) * 3600)
+      var spanning = Session(
+        mode: .focus, market: .spring, minutes: 1, now: boundary.start.addingTimeInterval(-45),
+        seed: 11)
+      spanning.advance(to: noon)
+      spanning.confirm(at: boundary.end.addingTimeInterval(75))
+      var fresh = Session(mode: .focus, market: .spring, minutes: 1, now: boundary.end, seed: 12)
+      fresh.endEarly(at: boundary.end.addingTimeInterval(18))
+      var saved = Archive()
+      saved.store(spanning)
+      saved.store(fresh)
+      saved.store(nil)
+      let result = saved.clearing(boundary)
+      XCTAssertEqual(result.records[0].segments.map(\.duration), [45, 75])
+      XCTAssertEqual(result.records[0].segments[0].end, boundary.start)
+      XCTAssertEqual(result.records[0].segments[1].start, boundary.end)
+      XCTAssertTrue(result.records[0].completed)
+      XCTAssertEqual(result.records[1], saved.records[1])
+      let week = Week(containing: noon, records: result.records, calendar: cal)
+      XCTAssertEqual(week.days.last?.seconds, 0)
+      XCTAssertEqual(week.days.last?.loaves, 0)
+    }
+  }
 }

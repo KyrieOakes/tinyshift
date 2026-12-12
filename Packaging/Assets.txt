@@ -3,6 +3,7 @@ Art/Aprons.png
 Art/Bunny.png
 Art/BunnyLift.png
 Art/BunnyService.png
+Art/DeveloperFox.png
 Art/Evening.png
 Art/Footsteps.png
 Art/FoxCarry.png

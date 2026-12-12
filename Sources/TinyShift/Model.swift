@@ -7,6 +7,15 @@ import TinyShiftCore
 final class Model: ObservableObject {
   enum Page { case home, stats }
   enum Board { case longBreak, opening }
+  enum ClearScope: Equatable {
+    case today(DateInterval)
+    case all
+  }
+  enum DeveloperPanel: Equatable {
+    case trialHint, enter, tools
+    case confirm(ClearScope)
+    case cleared(ClearScope)
+  }
   let clock: SessionClock
   let reminder: Reminder
   let audio: ShopAudio
@@ -21,6 +30,7 @@ final class Model: ObservableObject {
   private let store: ArchiveStore?
   private let defaults: UserDefaults
   private var archive = Archive()
+  private var lastSaved = Archive()
   private var diskReadable = true
   private var pulse: Timer?
   private var shouldResume = false
@@ -41,7 +51,9 @@ final class Model: ObservableObject {
     }
   }
   var board: Board? {
-    guard session == nil, !preview, page == .home, editing == nil, !settingsOpen else { return nil }
+    guard session == nil, !preview, developerPanel == nil, page == .home, editing == nil,
+      !settingsOpen
+    else { return nil }
     if askingForBreak { return .longBreak }
     return openingDay != nil ? .opening : nil
   }
@@ -60,9 +72,10 @@ final class Model: ObservableObject {
   @Published var autoExpand: Bool { didSet { defaults.set(autoExpand, forKey: "autoExpand") } }
   @Published var calm: Bool { didSet { defaults.set(calm, forKey: "calm") } }
   @Published var pace: PlaybackRate { didSet { defaults.set(pace.rawValue, forKey: "pace") } }
-  @Published var preview = false {
-    didSet { if !preview && session == nil { audio.stop() } }
-  }
+  // These switches deliberately belong to this process only, even in a release build.
+  @Published private(set) var developerMode = false
+  @Published private(set) var developerPanel: DeveloperPanel?
+  @Published private(set) var preview = false
   @Published private(set) var session: Session?
   @Published var completionBanner: UUID?
   @Published private(set) var shopPlan: MarketPlan?
@@ -82,7 +95,8 @@ final class Model: ObservableObject {
 
   init(
     defaults: UserDefaults = .standard, store: ArchiveStore?, allowSystemAlerts: Bool,
-    clock: SessionClock = SessionClock(), soundOutput: SoundOutput? = nil
+    clock: SessionClock = SessionClock(), soundOutput: SoundOutput? = nil,
+    startsFullScreen: Bool = true
   ) {
     self.clock = clock
     let initialMix = SoundMix(defaults: defaults)
@@ -93,7 +107,7 @@ final class Model: ObservableObject {
     self.store = store
     self.reminder = Reminder(enabled: allowSystemAlerts)
     defaults.register(defaults: [
-      "focusMinutes": 40, "restMinutes": 10, "autoExpand": true,
+      "focusMinutes": 40, "restMinutes": 10, "autoExpand": startsFullScreen,
       "notify": true, "sound": true, "calm": false, "pace": PlaybackRate.normal.rawValue,
       "openingReminders": true,
     ])
@@ -107,7 +121,10 @@ final class Model: ObservableObject {
     calm = defaults.bool(forKey: "calm")
     pace = PlaybackRate(stored: defaults.integer(forKey: "pace"))
     if let store {
-      do { archive = try store.read() } catch {
+      do {
+        archive = try store.read()
+        lastSaved = archive
+      } catch {
         diskReadable = false
         storageIssue = "无法读取学习记录。原文件已保留，本次启动的记录只在内存中保存。"
       }
@@ -127,7 +144,9 @@ final class Model: ObservableObject {
   func minutes(_ mode: Mode) -> Int { mode == .focus ? focusMinutes : restMinutes }
 
   func start(_ mode: Mode) {
-    guard session == nil, !preview, board == nil, editing == nil, !settingsOpen else { return }
+    guard session == nil, !preview, developerPanel == nil, board == nil, editing == nil,
+      !settingsOpen
+    else { return }
     if mode == .rest && restMinutes >= focusMinutes {
       askingForBreak = true
       return
@@ -305,9 +324,9 @@ final class Model: ObservableObject {
         session?.mode != .focus, archive.active?.mode != .focus
       else { return }
       openingDay = localDay
-      if session == nil {
+      if session == nil && developerPanel == nil {
         editing = nil
-        preview = false
+        endTrial()
         settingsOpen = false
         page = .home
       }
@@ -378,7 +397,138 @@ final class Model: ObservableObject {
   }
 
   func save() {
-    guard diskReadable, let store else { return }
-    do { try store.write(archive) } catch { storageIssue = "保存失败，记录暂时保留在本次运行中。请检查可用空间和文件权限。" }
+    guard diskReadable, store != nil, archive != lastSaved else { return }
+    do { try persist(archive) } catch {
+      storageIssue = "保存失败，记录暂时保留在本次运行中。请检查记录文件是否已更改，以及可用空间和文件权限。"
+    }
+  }
+
+  private func persist(_ candidate: Archive) throws {
+    guard diskReadable else { throw CocoaError(.fileReadCorruptFile) }
+    guard let store else { return }
+    try store.write(candidate, replacing: lastSaved)
+    lastSaved = candidate
+  }
+}
+
+extension Model {
+  private var canManageShop: Bool {
+    session == nil && archive.active == nil && !preview && board == nil && editing == nil
+      && !settingsOpen && storageIssue == nil
+  }
+
+  func tapLogo() {
+    guard canManageShop, developerPanel == nil else { return }
+    developerPanel = developerMode ? .tools : .enter
+  }
+
+  func enterDeveloperMode() {
+    guard canManageShop, developerPanel == .enter else { return }
+    developerMode = true
+    developerPanel = .tools
+  }
+
+  func dismissDeveloperPanel() {
+    if case .confirm = developerPanel {
+      developerPanel = .tools
+    } else {
+      developerPanel = nil
+    }
+  }
+
+  func closeDeveloperMode() {
+    endTrial()
+    developerPanel = nil
+    developerMode = false
+  }
+
+  func requestTrial() {
+    guard canManageShop, developerPanel == nil || developerPanel == .tools else { return }
+    guard developerMode else {
+      developerPanel = .trialHint
+      return
+    }
+    developerPanel = nil
+    page = .home
+    preview = true
+  }
+
+  func endTrial() {
+    guard preview else { return }
+    preview = false
+    audio.stop()
+  }
+
+  func askToClearToday() {
+    guard let day = Calendar.current.dateInterval(of: .day, for: clock.now) else { return }
+    askToClear(.today(day))
+  }
+
+  func askToClearAll() { askToClear(.all) }
+
+  private func askToClear(_ scope: ClearScope) {
+    guard developerMode, developerPanel == .tools, canManageShop else { return }
+    developerPanel = .confirm(scope)
+  }
+
+  func confirmClear(_ scope: ClearScope) {
+    guard developerMode, developerPanel == .confirm(scope), canManageShop else { return }
+    let replacement: Archive
+    switch scope {
+    case .today(let day):
+      guard Calendar.current.dateInterval(of: .day, for: clock.now) == day else {
+        developerPanel = .tools
+        storageIssue = "本机日期已变化，未清除任何数据。请重新选择今天的记录。"
+        return
+      }
+      replacement = archive.clearing(day)
+    case .all:
+      replacement = Archive()
+    }
+    // Only present a successful reset and change preferences after the atomic save.
+    do { try persist(replacement) } catch {
+      developerPanel = .tools
+      storageIssue = "未能清除数据。记录或文件权限可能已变化，当前记录和偏好设置已保留。"
+      return
+    }
+    archive = replacement
+    audio.stop()
+    openingDay = nil
+    bell = OpeningBell()
+    reminder.clearOpening()
+    didFinish = false
+    sold = 0
+    secondsLeft = 0
+    extraSeconds = 0
+    if scope == .all {
+      reminder.reset()
+      resetPreferences()
+      developerMode = false
+    }
+    page = .home
+    developerPanel = .cleared(scope)
+    checkOpening()
+  }
+
+  private func resetPreferences() {
+    // Read the registered defaults, including the preview's windowed startup.
+    // Do not remove an entire defaults domain or touch system permissions.
+    let keys = [
+      "market", "focusMinutes", "restMinutes", "autoExpand", "notify", "sound", "calm", "pace",
+      "openingReminders", "shop.music", "shop.effects", "shop.volume", "shop.muted", "shop.track",
+    ]
+    for key in keys { defaults.removeObject(forKey: key) }
+    market = .spring
+    focusMinutes = defaults.integer(forKey: "focusMinutes")
+    restMinutes = defaults.integer(forKey: "restMinutes")
+    autoExpand = defaults.bool(forKey: "autoExpand")
+    notify = defaults.bool(forKey: "notify")
+    sound = defaults.bool(forKey: "sound")
+    calm = defaults.bool(forKey: "calm")
+    pace = PlaybackRate(stored: defaults.integer(forKey: "pace"))
+    openingReminders = defaults.bool(forKey: "openingReminders")
+    mix = SoundMix()
+    // Property observers above also save changes made by the preferences panel.
+    for key in keys { defaults.removeObject(forKey: key) }
   }
 }

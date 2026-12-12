@@ -1,14 +1,53 @@
 import BakeryScene
 import SwiftUI
 
-/// The two portraits sit behind the top edge, like the bakers peeking over the sign.
+/// The bakers peek over the same stitched sign for reminders and developer controls.
+enum BakeryPortrait { case question, opening, developer }
+
 struct BakeryNotice: View {
   let board: Model.Board
   @EnvironmentObject private var model: Model
   private var isBreak: Bool { board == .longBreak }
   private var ink: Color { Color(hex: 0x5D331F) }
   private var accent: Color { Color(hex: isBreak ? 0x357264 : 0xB04A24) }
-  private static let portraits: [NSImage] = {
+  var body: some View {
+    BakeryPlaque(
+      portrait: isBreak ? .question : .opening,
+      title: isBreak ? "现在就休息吗？" : "该学习啦！",
+      message: message, dismiss: model.dismissBoard
+    ) {
+      HStack(spacing: 12) {
+        Button {
+          if isBreak { model.adjustBreak() } else { model.dismissBoard() }
+        } label: {
+          Text(isBreak ? "调整" : "稍后再说")
+            .foregroundStyle(ink)
+            .frame(maxWidth: .infinity, minHeight: 42)
+            .background(Color(hex: 0xF6E6D0), in: Capsule())
+        }
+        Button(action: model.confirmBoard) {
+          Text(isBreak ? "确认休息" : "开始学习")
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: .infinity, minHeight: 42)
+            .background(accent, in: Capsule())
+            .shadow(color: accent.opacity(0.23), radius: 5, y: 3)
+        }
+        .keyboardShortcut(.defaultAction)
+      }
+    }
+  }
+
+  private var message: String {
+    if !isBreak { return "还有这么多面包没卖呢，\n来陪小柏一起开张吧！" }
+    if model.focusMinutes == model.restMinutes {
+      return "学习和休息都是 \(model.restMinutes) 分钟哦，\n要继续休息吗？"
+    }
+    return "学习 \(model.focusMinutes) 分钟，休息 \(model.restMinutes) 分钟。\n这回休息比学习还长哦！"
+  }
+}
+
+private enum NoticeArt {
+  static let portraits: [NSImage] = {
     let sheet = BakeryArt.image("Notices")
     guard let cg = sheet.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
       return [sheet, sheet]
@@ -20,20 +59,39 @@ struct BakeryNotice: View {
       return NSImage(cgImage: crop, size: .zero)
     }
   }()
+}
+
+struct BakeryPlaque<Actions: View>: View {
+  let portrait: BakeryPortrait
+  let title: String
+  let message: String
+  var compact = false
+  let dismiss: () -> Void
+  @ViewBuilder let actions: () -> Actions
+  private var ink: Color { Color(hex: 0x5D331F) }
+  private var portraitSize: CGFloat { compact ? 150 : 194 }
+
+  private var image: Image {
+    switch portrait {
+    case .developer: return Picture.load("DeveloperFox", pixelLimit: 420)
+    case .opening: return Image(nsImage: NoticeArt.portraits[1])
+    case .question: return Image(nsImage: NoticeArt.portraits[0])
+    }
+  }
 
   var body: some View {
     ZStack {
       Color(hex: 0x281711).opacity(0.42)
         .ignoresSafeArea()
-        .onTapGesture { model.dismissBoard() }
+        .onTapGesture(perform: dismiss)
         .accessibilityHidden(true)
       VStack(spacing: -24) {
-        Image(nsImage: Self.portraits[isBreak ? 0 : 1])
+        image
           .resizable().interpolation(.high).scaledToFit()
-          .frame(width: 194, height: 194)
+          .frame(width: portraitSize, height: portraitSize)
           .accessibilityHidden(true)
         VStack(spacing: 0) {
-          Text(isBreak ? "现在就休息吗？" : "该学习啦！")
+          Text(title)
             .font(.system(size: 25, weight: .bold, design: .rounded))
             .foregroundStyle(ink)
             .accessibilityAddTraits(.isHeader)
@@ -45,54 +103,26 @@ struct BakeryNotice: View {
             .lineSpacing(5)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 11)
-          HStack(spacing: 12) {
-            Button {
-              if isBreak { model.adjustBreak() } else { model.dismissBoard() }
-            } label: {
-              Text(isBreak ? "调整" : "稍后再说")
-                .foregroundStyle(ink)
-                .frame(maxWidth: .infinity, minHeight: 42)
-                .background(Color(hex: 0xF6E6D0), in: Capsule())
-            }
-            Button(action: model.confirmBoard) {
-              Text(isBreak ? "确认休息" : "开始学习")
-                .foregroundStyle(Color.white)
-                .frame(maxWidth: .infinity, minHeight: 42)
-                .background(accent, in: Capsule())
-                .shadow(color: accent.opacity(0.23), radius: 5, y: 3)
-            }
-            .keyboardShortcut(.defaultAction)
-          }
-          .font(.system(size: 15, weight: .semibold, design: .rounded))
-          .buttonStyle(Pressure())
-          .padding(.top, 24)
+          actions()
+            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .buttonStyle(Pressure())
+            .padding(.top, compact ? 15 : 24)
         }
-        .padding(.horizontal, 32).padding(.vertical, 34)
-        .frame(width: 382)
+        .padding(.horizontal, 32).padding(.vertical, compact ? 26 : 34)
+        .frame(width: compact ? 400 : 382)
         .background { plaque }
         .overlay(alignment: .topTrailing) {
-          RoundAction(symbol: "xmark", title: "关闭公告", size: 25) {
-            model.dismissBoard()
-          }
-          .foregroundStyle(ink.opacity(0.72))
-          .keyboardShortcut(.cancelAction)
-          .padding(17)
+          RoundAction(symbol: "xmark", title: "关闭公告", size: 25, action: dismiss)
+            .foregroundStyle(ink.opacity(0.72))
+            .keyboardShortcut(.cancelAction)
+            .padding(17)
         }
       }
       .compositingGroup()
       .shadow(color: .black.opacity(0.20), radius: 24, y: 12)
       .accessibilityElement(children: .contain)
-      .accessibilityAddTraits(.isModal)
     }
     .environment(\.colorScheme, .light)
-  }
-
-  private var message: String {
-    if !isBreak { return "还有这么多面包没卖呢，\n来陪小柏一起开张吧！" }
-    if model.focusMinutes == model.restMinutes {
-      return "学习和休息都是 \(model.restMinutes) 分钟哦，\n要继续休息吗？"
-    }
-    return "学习 \(model.focusMinutes) 分钟，休息 \(model.restMinutes) 分钟。\n这回休息比学习还长哦！"
   }
 
   private var plaque: some View {

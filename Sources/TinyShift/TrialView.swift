@@ -39,7 +39,7 @@ struct TrialView: View {
           Text("不计入统计").font(.caption).foregroundStyle(.secondary)
           SoundButton(size: 26)
           RoundAction(symbol: "xmark", title: "回到主页", size: 26, filled: true) {
-            model.preview = false
+            model.endTrial()
           }.keyboardShortcut(.escape, modifiers: [])
         }
         Picker("试营业片段", selection: $section) {

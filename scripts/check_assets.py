@@ -51,6 +51,7 @@ def main() -> None:
             assert body[6] > body[4] and body[7] < body[5], (name, "shoulder")
     # Notices are SwiftUI portraits split vertically at the midpoint.
     count += check_atlas("Notices", [[0, 0, 887, 887], [887, 0, 1774, 887]])
+    count += check_atlas("DeveloperFox", [[0, 0, 1254, 1254]])
     # The music panel uses six full-bleed, opaque square covers in reading order.
     with Image.open(ART / "MusicCovers.png") as covers:
         assert covers.size == (1536, 1024) and covers.mode == "RGB"
@@ -60,6 +61,7 @@ def main() -> None:
         count += 6
     expected = set(recipes) | {
         "AppIcon", "Spring", "Evening", "StudyCard", "RestCard", "Notices", "MusicCovers",
+        "DeveloperFox",
     }
     actual = {file.stem for file in ART.glob("*.png")}
     assert expected <= actual, f"Missing images: {expected - actual}"
@@ -73,7 +75,7 @@ def main() -> None:
                     assert png.size == (1585, 992)
                 if path.stem in ("FoxCarry", "BunnyLift"):
                     assert png.size == (1536, 1024)
-                if path.stem == "Aprons":
+                if path.stem in ("Aprons", "DeveloperFox"):
                     assert png.size == (1254, 1254)
                 if path.stem == "Notices":
                     assert png.size == (1774, 887)

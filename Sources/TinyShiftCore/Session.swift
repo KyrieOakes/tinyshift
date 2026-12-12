@@ -116,9 +116,10 @@ public struct ShiftRecord: Equatable, Identifiable, Codable, Sendable {
   public let id: UUID
   public let market: Market
   public let planned: Double
-  public let completed: Bool
-  public let ended: Date
-  public let segments: [DateInterval]
+  public private(set) var completed: Bool
+  /// A retained part of a cross-midnight shift has no outcome if its finish day was cleared.
+  public private(set) var ended: Date?
+  public private(set) var segments: [DateInterval]
   public var duration: Double { segments.reduce(0) { $0 + $1.duration } }
 
   public init?(_ session: Session) {
@@ -131,5 +132,25 @@ public struct ShiftRecord: Equatable, Identifiable, Codable, Sendable {
     self.completed = session.completed
     self.ended = ended
     self.segments = session.segments
+  }
+
+  func removing(_ day: DateInterval) -> Self? {
+    var result = self
+    if let ended, ended >= day.start && ended < day.end {
+      result.ended = nil
+      result.completed = false
+    }
+    result.segments = segments.flatMap { segment -> [DateInterval] in
+      guard segment.start < day.end, segment.end > day.start else { return [segment] }
+      var kept = [DateInterval]()
+      if segment.start < day.start {
+        kept.append(DateInterval(start: segment.start, end: day.start))
+      }
+      if segment.end > day.end {
+        kept.append(DateInterval(start: day.end, end: segment.end))
+      }
+      return kept
+    }
+    return result.segments.isEmpty && result.ended == nil ? nil : result
   }
 }

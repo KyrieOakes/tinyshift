@@ -100,6 +100,16 @@ import UserNotifications
     lastOpening = nil
   }
 
+  /// Clear this app's notices only. Never request or change macOS authorization.
+  func reset() {
+    ticket = nil
+    scheduled = nil
+    localPresentation = []
+    clearOpening()
+    center?.removeAllPendingNotificationRequests()
+    center?.removeAllDeliveredNotifications()
+  }
+
   /// Daily reminders are silent banners. Post only when due while the app is running.
   func postOpening(on day: Date) {
     guard let center else { return }
