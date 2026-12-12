@@ -29,11 +29,15 @@ final class SoundtrackTests: XCTestCase {
       XCTAssertEqual(times(of: .coin), plan.orders.map(\.paid))
       XCTAssertEqual(times(of: .handOver).count, plan.orders.count)
       XCTAssertEqual(times(of: .paper).count, plan.orders.count)
-      let voices = cues.filter { $0.sound.channel == .voices }
-      XCTAssertTrue(zip(voices, voices.dropFirst()).allSatisfy { $1.at - $0.at >= 0.86 })
-      if duration >= 40 {
-        XCTAssertLessThan(voices.count, plan.orders.count * 2)
-      }
+      XCTAssertTrue(cues.allSatisfy { $0.sound.channel == .effects })
+      XCTAssertEqual(cues.count, 2 * plan.total + 3 * plan.orders.count)
+      XCTAssertEqual(cues.first?.at, plan.orders[0].grip(0))
     }
+  }
+
+  func testJustMusicAndCounterEffects() {
+    XCTAssertEqual(SoundChannel.allCases, [.music, .effects])
+    XCTAssertEqual(
+      Set(BakerySound.allCases), [.sugarSnow, .lamplight, .tongs, .tray, .paper, .coin, .handOver])
   }
 }

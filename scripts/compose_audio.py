@@ -1,7 +1,7 @@
-"""Bake TinyShift's original Christmas music and tiny voices offline on macOS.
+"""Bake TinyShift's original Christmas music and counter effects offline on macOS.
 
 Only NumPy and the system AAC encoder are needed. The app reads the finished
-assets, never the synthesis code. No recorded voices, samples or network calls.
+assets, never the synthesis code. No third-party samples or network calls.
 """
 from __future__ import annotations
 
@@ -216,72 +216,8 @@ def music(destination, evening):
         print(f"{name}  {len(data) / RATE:.2f}s  stereo")
 
 
-# Each syllable describes a start, duration, pitch contour in Hz and the
-# fraction of the sound spent with the mouth open. No text-to-speech or samples.
-VOICES = {
-    "TomatoHello": [(0, .22, (252, 315, 339, 307), .24),
-                    (.255, .34, (291, 342, 412, 386, 322), .78)],
-    "TomatoReply": [(0, .16, (312, 372, 346), .22),
-                    (.166, .305, (322, 350, 311, 252), .38)],
-    "TomatoHum": [(0, .50, (260, 282, 320, 324, 315, 268), .08)],
-    "BaiHello": [(0, .19, (404, 497, 531, 485), .51),
-                 (.221, .325, (464, 578, 645, 610, 554), .86)],
-    "BaiReply": [(0, .27, (410, 449, 538, 546, 502), .44),
-                 (.29, .19, (446, 510, 465, 390), .28)],
-    "BaiThanks": [(0, .153, (502, 611, 532), .67),
-                  (.175, .148, (479, 575, 511), .62),
-                  (.332, .252, (434, 477, 429, 389), .17)],
-}
-
-
-def syllable(duration, notes, openness, bunny, rng):
-    t = seconds(duration)
-    n = len(t)
-    x = t / duration
-    bend = np.linspace(0, len(notes)-1, n, endpoint=False)
-    progress = bend % 1
-    smoothed = np.floor(bend) + progress ** 2 * (3 - 2 * progress)
-    base = np.interp(.60 * bend + .40 * smoothed, np.arange(len(notes)), notes)
-    changes = np.arange(0, duration + .016, .016)
-    flutter = np.interp(t, changes, rng.normal(scale=.006, size=len(changes)))
-    freq = base * (1 + flutter + .011 * np.sin(TAU * 6.3 * t) * np.sqrt(x))
-    angle = TAU * np.cumsum(freq) / RATE
-    mouth = np.sin(np.pi * x ** 1.12) ** 1.8 * openness
-    # Broad, sliding nasal and oral resonances. A little upper partial shines
-    # through with an open mouth, but the breath always leads the voiced part.
-    scale = 1.18 if bunny else 1
-    formants = [
-        (scale * (380 + 400 * mouth), 180, 1.2),
-        (scale * (1080 + 290 * mouth), 215, .58 + .53 * mouth),
-        (scale * (2210 + 590 * mouth), 255, .26 + .92 * mouth),
-        (scale * (3390 - 310 * x), 315, .18 + .37 * mouth),
-    ]
-    signal = np.zeros_like(t)
-    for harmonic in range(1, 18):
-        hz = harmonic * freq
-        power = .075 + sum(level_ * np.exp(-.5 * ((hz - center) / width) ** 2)
-                            for center, width, level_ in formants)
-        if harmonic == 1:
-            power += .62
-        signal += power * np.sin(harmonic * angle - .43 * harmonic) / harmonic ** 1.12
-    # A soft consonant and a small breathy exhale at the end of each note.
-    signal += noise(t, rng, 900, 4100) * (.014 + .033 * mouth + .07 * np.abs(2 * x - 1) ** 3)
-    weight = envelope(t, duration, .044, min(.13, duration * .43))
-    return signal * weight * (.75 + .25 * np.sin(np.pi * x) + .032 * np.sin(TAU * 19 * t))
-
-
-def voice(name, index):
-    rng = RNG(291 + index)
-    line = VOICES[name]
-    track = np.zeros(round(RATE * (line[-1][0] + line[-1][1] + .26)))
-    for j, (start, span, notes, openness) in enumerate(line):
-        part = syllable(span, notes, openness, name.startswith("Bai"), rng)
-        add(track, part, start + .006, .78 if j == 0 and len(line) > 1 else 1)
-    return track
-
-
 def effects(name, index):
-    rng = RNG(119 + index)
+    rng = RNG(125 + index)
     bus = np.zeros(round(RATE * (.86 if name == "Coin" else .62)))
 
     def hit(start, freqs, amps, decay, attack, gain):
@@ -322,13 +258,13 @@ def effects(name, index):
 
 
 def sounds(destination):
-    # Use the same short room for the two voices and for the countertop.
+    # Short reflections keep all the countertop sounds in the same room.
     volume = {"Tongs": -32, "Tray": -32, "Paper": -31, "Coin": -32, "HandOver": -33}
-    for index, name in enumerate([*VOICES, *volume]):
-        raw = voice(name, index) if name in VOICES else effects(name, index)
+    for index, name in enumerate(volume):
+        raw = effects(name, index)
         wet = room(np.column_stack([raw, raw]).astype(np.float32), .42, .113).mean(axis=1)
         wet *= envelope(seconds(len(wet) / RATE), len(wet) / RATE, .0015, .04)
-        sound = level(wet, volume.get(name, -23.5), .45)
+        sound = level(wet, volume[name], .45)
         write(destination / (name + ".wav"), sound)
         print(f"{name:16} {len(raw) / RATE:.3f}s  peak {np.max(np.abs(sound)):.3f}")
 

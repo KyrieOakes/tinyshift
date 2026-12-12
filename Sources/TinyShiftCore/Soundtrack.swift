@@ -1,7 +1,14 @@
 import Foundation
 
 public enum SoundChannel: String, CaseIterable, Sendable {
-  case music, effects, voices
+  case music, effects
+
+  package var relativeGain: Float {
+    switch self {
+    case .music: return 0.44
+    case .effects: return 1
+    }
+  }
 }
 
 public enum BakerySound: String, CaseIterable, Codable, Sendable {
@@ -12,18 +19,11 @@ public enum BakerySound: String, CaseIterable, Codable, Sendable {
   case paper = "Paper"
   case coin = "Coin"
   case handOver = "HandOver"
-  case tomatoHello = "TomatoHello"
-  case tomatoReply = "TomatoReply"
-  case tomatoHum = "TomatoHum"
-  case baiHello = "BaiHello"
-  case baiReply = "BaiReply"
-  case baiThanks = "BaiThanks"
 
   public var channel: SoundChannel {
     switch self {
     case .sugarSnow, .lamplight: return .music
     case .tongs, .tray, .paper, .coin, .handOver: return .effects
-    default: return .voices
     }
   }
 
@@ -43,6 +43,9 @@ public struct SoundCue: Codable, Equatable, Sendable {
 /// Relative to effective session time. No frame rate, live players or timers here.
 /// Rehearsals and the real timer use exactly the same recorded orders.
 public struct Soundtrack: Equatable, Encodable, Sendable {
+  package static let defaultVolume = 0.75
+  package static let fadeIn = 0.34
+  package static let fadeOut = 1.35
   public let music: BakerySound
   public let cues: [SoundCue]
 
@@ -52,17 +55,8 @@ public struct Soundtrack: Equatable, Encodable, Sendable {
       cues = []
       return
     }
-    var notes: [SoundCue] = [SoundCue(0.68, .tomatoHum), SoundCue(1.56, .baiReply)]
-    for (i, order) in plan.orders.enumerated() {
-      let bookend = i == 0 || i == plan.orders.count - 1
-      let bright = (order.guest.rawValue + i).isMultiple(of: 2)
-      // Leave quiet orders between exchanges during long focus sessions.
-      if bookend || i % 3 == 0 {
-        notes.append(SoundCue(order.start + 0.05, bookend || bright ? .baiHello : .baiReply))
-        notes.append(SoundCue(order.start + 0.94, bright ? .tomatoHello : .tomatoReply))
-      } else if i % 3 == 1 {
-        notes.append(SoundCue(order.start + 0.42, .baiReply))
-      }
+    var notes: [SoundCue] = []
+    for order in plan.orders {
       for index in order.items.indices {
         notes.append(SoundCue(order.grip(index), .tongs))
         notes.append(SoundCue(order.place(index), .tray))
@@ -70,9 +64,6 @@ public struct Soundtrack: Equatable, Encodable, Sendable {
       notes.append(SoundCue(order.pack - 0.14, .paper))
       notes.append(SoundCue(order.paid, .coin))
       notes.append(SoundCue(order.offer + 0.12, .handOver))
-      if bookend || i % 4 == 2 {
-        notes.append(SoundCue(order.offer + 0.20, .baiThanks))
-      }
     }
     cues = notes
   }
