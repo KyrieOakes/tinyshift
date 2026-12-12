@@ -1,0 +1,23 @@
+#!/bin/bash
+# Developer-only proof of real SpriteKit poses. ffmpeg is not part of the application.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ "$#" != 4 ]] || [[ "$1" != spring && "$1" != evening ]] ||
+    [[ "$2" != first && "$2" != last ]] || [[ ! "$3" =~ ^[0-3]$ ]] || [[ "$4" != *.mp4 ]]; then
+    echo "Usage: $0 spring|evening first|last 0-3 path.mp4" >&2
+    exit 64
+fi
+if ! command -v ffmpeg >/dev/null; then
+    echo "Exporting a video preview requires ffmpeg on PATH." >&2
+    exit 69
+fi
+if [[ -e "$4" || -L "$4" ]]; then
+    echo "Choose a new file. This output already exists: $4" >&2
+    exit 73
+fi
+swift build --product ScenePreview
+bin=$(swift build --show-bin-path)
+mkdir -p "$(dirname "$4")"
+"$bin/ScenePreview" --market "$1" --trial "$2" --guest "$3" --whole --raw --fps 12 --rate 12 |
+    ffmpeg -v error -n -f rawvideo -pixel_format bgra -video_size 1586x992 -framerate 12 -i - \
+        -an -vcodec libx264 -preset medium -crf 16 -pix_fmt yuv420p -movflags +faststart "$4"

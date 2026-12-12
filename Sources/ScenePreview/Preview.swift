@@ -17,8 +17,11 @@ struct Preview {
       }
       return arguments[i + 1]
     }
+    let raw = arguments.contains("--raw")
     let target = URL(fileURLWithPath: value("output", "dist/proofs"), isDirectory: true)
-    try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+    if !raw {
+      try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+    }
     let seed = UInt64(value("seed", "71")) ?? 71
     let market = Market(rawValue: value("market", "spring")) ?? .spring
     let minutes = Int(value("minutes", "40")) ?? 40
@@ -28,25 +31,36 @@ struct Preview {
       choice.isEmpty ? nil : TrialClip(market: market, last: choice == "last", guest: animal)
     let plan = clip?.plan ?? MarketPlan(minutes: minutes, seed: seed)
     let rest = arguments.contains("--rest")
-    let fps = Double(value("fps", "30")) ?? 30
-    let count = Int(value("frames", "1")) ?? 1
+    let fps = Double(value("fps", "12")) ?? 12
+    guard fps > 0 && fps <= 120 else {
+      throw NSError(domain: "Invalid preview frame rate", code: 2)
+    }
+    let count: Int
+    if let clip, arguments.contains("--whole") {
+      count = Int(ceil(clip.length * fps)) + 1
+    } else {
+      count = Int(value("frames", "1")) ?? 1
+    }
+
     let scale = Double(value("scale", "1")) ?? 1
     let slots = value("times", "0").split(separator: ",").compactMap { Double($0) }
-    guard fps > 0, count > 0, scale >= 0.1, scale <= 4, !slots.isEmpty else {
+    guard (1...100000).contains(count), scale >= 0.1, scale <= 4, !slots.isEmpty,
+      slots.allSatisfy({ $0.isFinite }), !(rest && clip != nil)
+    else {
       throw NSError(domain: "Invalid preview options", code: 2)
     }
     let width = Int((1585 * scale / 2).rounded()) * 2
     let height = Int((992 * scale / 2).rounded()) * 2
     _ = NSApplication.shared
     let stage = MarketScene(market: market, plan: rest ? nil : plan, trial: clip)
-    if let clip {
+    if let clip, !raw {
       print(
         "Trial", clip.guest, "duration", clip.length, "pickup", clip.pick, "delivery", clip.delivery
       )
     }
     stage.poseRate = value("rate", "12") == "4" ? 4 : 12
     let pass = try RenderPass(width: width, height: height, scene: stage)
-    for order in plan.orders {
+    for order in plan.orders where !raw && !rest {
       print(String(format: "%7.2f", order.delivery), order.guest, order.items)
     }
     let start = ContinuousClock.now
@@ -57,11 +71,11 @@ struct Preview {
           stage.present(elapsed: t)
           let path = target.appendingPathComponent(
             String(format: "%04d.png", block * count + index))
-          try pass.save(to: path, time: Double(block * count + index) / fps)
+          try pass.save(to: raw ? nil : path, time: Double(block * count + index) / fps)
         }
       }
     }
-    print("Rendered", count * slots.count, "frames in", start.duration(to: .now))
+    if !raw { print("Rendered", count * slots.count, "frames in", start.duration(to: .now)) }
   }
 }
 
@@ -91,7 +105,7 @@ struct Preview {
     renderer.scene = scene
   }
 
-  func save(to url: URL, time: Double) throws {
+  func save(to url: URL?, time: Double) throws {
     let descriptor = MTLRenderPassDescriptor()
     descriptor.colorAttachments[0].texture = texture
     descriptor.colorAttachments[0].loadAction = .clear
@@ -112,6 +126,13 @@ struct Preview {
         | CGBitmapInfo.byteOrder32Little.rawValue)!
     texture.getBytes(
       ctx.data!, bytesPerRow: stride, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+    // Optional BGRA stream for piping a whole trial to a video encoder without
+    // writing hundreds of large PNGs. Keep standard output strictly binary.
+    guard let url else {
+      let bytes = Data(bytesNoCopy: ctx.data!, count: stride * height, deallocator: .none)
+      try withExtendedLifetime(ctx) { try FileHandle.standardOutput.write(contentsOf: bytes) }
+      return
+    }
     let dest = CGImageDestinationCreateWithURL(
       url as CFURL, UTType.png.identifier as CFString, 1, nil)!
     CGImageDestinationAddImage(dest, ctx.makeImage()!, nil)
