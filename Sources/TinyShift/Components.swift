@@ -22,9 +22,10 @@ extension Market {
 
 @MainActor enum Picture {
   private static var images = [String: NSImage]()
-  static func load(_ name: String) -> Image {
-    if images[name] == nil { images[name] = BakeryArt.image(name) }
-    return Image(nsImage: images[name]!)
+  static func load(_ name: String, pixelLimit: Int? = nil) -> Image {
+    let key = "\(name)-\(pixelLimit ?? 0)"
+    if images[key] == nil { images[key] = BakeryArt.image(name, pixelLimit: pixelLimit) }
+    return Image(nsImage: images[key]!)
   }
 }
 

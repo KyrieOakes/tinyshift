@@ -85,6 +85,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     model.checkOpening()
   }
 
+  func applicationDidBecomeActive(_ notification: Notification) {
+    // Recover a coalesced deadline or calendar notification after App Nap.
+    model.tick()
+    model.checkOpening()
+  }
+
   private func reveal() {
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)

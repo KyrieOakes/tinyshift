@@ -11,8 +11,19 @@ public enum BakeryArt {
       ?? Bundle.module.url(forResource: "Art", withExtension: nil)!
   }
 
-  public static func image(_ name: String) -> NSImage {
+  public static func image(_ name: String, pixelLimit: Int? = nil) -> NSImage {
     let url = directory.appendingPathComponent(name + ".png")
+    if let pixelLimit, let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let small = CGImageSourceCreateThumbnailAtIndex(
+        source, 0,
+        [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceThumbnailMaxPixelSize: pixelLimit,
+          kCGImageSourceShouldCacheImmediately: true,
+        ] as CFDictionary)
+    {
+      return NSImage(cgImage: small, size: .zero)
+    }
     guard let result = NSImage(contentsOf: url) else { preconditionFailure("Missing \(url)") }
     return result
   }

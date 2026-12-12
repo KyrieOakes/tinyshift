@@ -20,6 +20,8 @@ final class Model: ObservableObject {
   private var bellTimer: Timer?
   private var watchesForOpening = false
   @Published private var openingDay: Date?
+  @Published private(set) var localDay: Date
+  @Published private(set) var todayLoaves = 0
   @Published private var askingForBreak = false
   @Published var editing: Mode?
   @Published var settingsOpen = false
@@ -77,6 +79,7 @@ final class Model: ObservableObject {
     clock: SessionClock = SessionClock()
   ) {
     self.clock = clock
+    self.localDay = Calendar.current.startOfDay(for: clock.now)
     self.defaults = defaults
     self.store = store
     self.reminder = Reminder(enabled: allowSystemAlerts)
@@ -99,6 +102,7 @@ final class Model: ObservableObject {
         storageIssue = "无法读取学习记录。原文件已保留，本次启动的记录只在内存中保存。"
       }
     }
+    refreshDailyTotals(on: clock.now)
     reminder.tapped = { [weak self] id in self?.handleNotification(id) }
   }
 
@@ -251,11 +255,11 @@ final class Model: ObservableObject {
 
   func handleNotification(_ key: String) {
     if key.hasPrefix(Reminder.openingPrefix) {
-      let today = Calendar.current.startOfDay(for: clock.now)
-      guard key == Reminder.openingKey(on: today), openingReminders, !hasBread(on: clock.now),
+      refreshDailyTotals(on: clock.now)
+      guard key == Reminder.openingKey(on: localDay), openingReminders, todayLoaves == 0,
         session?.mode != .focus, archive.active?.mode != .focus
       else { return }
-      openingDay = today
+      openingDay = localDay
       if session == nil {
         editing = nil
         preview = false
@@ -289,19 +293,24 @@ final class Model: ObservableObject {
     reminder.clearOpening()
   }
 
-  private func hasBread(on date: Date) -> Bool {
+  /// Use the same daily rounding for the home total, weekly bars and reminders.
+  /// Day and time-zone notifications replace a repeating calendar poll in each view.
+  private func refreshDailyTotals(on date: Date) {
     let today = Calendar.current.startOfDay(for: date)
-    return (Week(containing: date, records: records).days.first { $0.id == today }?.loaves ?? 0) > 0
+    let total = Week(containing: date, records: records).days.first { $0.id == today }?.loaves ?? 0
+    if localDay != today { localDay = today }
+    if todayLoaves != total { todayLoaves = total }
   }
 
   /// Called at launch, at session boundaries, on wake, or by the single due timer.
   /// No run-loop polling, scene callbacks or service scheduled outside the process.
   func checkOpening() {
-    guard watchesForOpening else { return }
     let now = clock.now
-    let today = Calendar.current.startOfDay(for: now)
+    refreshDailyTotals(on: now)
+    guard watchesForOpening else { return }
+    let today = localDay
     let studying = session?.mode == .focus && session?.completed != true
-    let sold = hasBread(on: now)
+    let sold = todayLoaves > 0
     let notifyNow = bell.evaluate(
       at: now, enabled: openingReminders, studying: studying, hasSales: sold)
     if !openingReminders || sold || studying || (openingDay != nil && openingDay != today) {

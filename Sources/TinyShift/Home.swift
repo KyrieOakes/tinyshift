@@ -19,7 +19,7 @@ struct Home: View {
       VStack(spacing: space) {
         HStack(spacing: 16) {
           HStack(spacing: 11) {
-            Picture.load("AppIcon").resizable().interpolation(.high)
+            Picture.load("AppIcon", pixelLimit: 144).resizable().interpolation(.high)
               .frame(width: 56, height: 56).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
               Text("TinyShift").font(.custom("Georgia-Bold", size: 28)).tracking(-0.55)
@@ -79,10 +79,12 @@ struct Home: View {
           withAnimation(reduced ? nil : .spring(duration: 0.32)) { model.market = option }
         } label: {
           HStack(spacing: 8) {
-            Picture.load(BakeryArt.backdrop(option)).resizable().aspectRatio(contentMode: .fill)
-              .frame(width: 31, height: 31)
-              .clipShape(Circle())
-              .overlay(Circle().stroke(.white.opacity(0.6)))
+            Picture.load(BakeryArt.backdrop(option), pixelLimit: 120).resizable().aspectRatio(
+              contentMode: .fill
+            )
+            .frame(width: 31, height: 31)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(.white.opacity(0.6)))
             Text(option.name)
               .font(.system(size: 14, weight: selected ? .semibold : .medium))
               .foregroundStyle(selected ? market.ink : market.muted)
@@ -106,16 +108,11 @@ struct Home: View {
   private var bottom: some View {
     ZStack {
       HStack {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-          let total =
-            Week(containing: context.date, records: model.records).days
-            .first { Calendar.current.isDate($0.id, inSameDayAs: context.date) }?.loaves ?? 0
-          HStack(spacing: 6) {
-            LoafMark(size: 26)
-            Text("今日售出")
-            Text("\(total) 个面包").fontWeight(.semibold).monospacedDigit()
-          }.font(.system(size: 13, design: .rounded)).foregroundStyle(market.muted)
-        }
+        HStack(spacing: 6) {
+          LoafMark(size: 26)
+          Text("今日售出")
+          Text("\(model.todayLoaves) 个面包").fontWeight(.semibold).monospacedDigit()
+        }.font(.system(size: 13, design: .rounded)).foregroundStyle(market.muted)
         Spacer()
         if model.page == .home {
           smallButton("试营业", "play.circle") { model.preview = true }
