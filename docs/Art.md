@@ -260,3 +260,39 @@ SECOND COLUMN: same head and torso but LIFT its chin just another 12 degrees, no
 THIRD COLUMN: tiny toy character carrying the little brown bag with wheat logo with both paws and looking straight ahead to the left at eye level like column one, little content smile. Keep bag size and placement from the reference.
 It is essential to preserve the toy's exact proportions, unique face, texture, head size, arm openings and the same height in every column. No toes, no legs, no shoes. Fully transparent isolated figures, clean negative space between EVERY silhouette, no grid lines or labels, no new props, no ground. No characters clipped.
 ```
+
+## Strollers.png
+
+参考图依次为 Puppets、Glance、Footsteps。每行是一个新街坊，分为身体、袖子和鞋。身体除了下摆还标出朝向镜头一侧的肩膀。
+
+```text
+Use case: production sprite atlas for a cozy handmade miniature bakery scene. Reference 1 is a STYLE AND LAYOUT example for separate puppet parts, reference 2 is the straight-ahead EYE LEVEL gaze guide, reference 3 is the matching single short leg with shoe. Replace every character with a new species. Original little upright plush animal townsfolk out for a stroll. Big round heads, tiny black bead eyes, sweet serene little smiles, fine fuzzy fur, warm cheek blush, tiny embroidered details, realistic miniature fabric, softly lit from upper right. Crisp alpha, no drawn outline.
+One single TRANSPARENT PNG atlas. Portrait aspect 3:4. Exactly FOUR horizontal rows and THREE columns. Each ROW is a DIFFERENT animal. Read across a row as separate sewing pattern pieces, not poses. Do NOT draw any whole standing animals. Each row contains exactly these THREE DISCONNECTED ITEMS:
+Column ONE, the biggest part at LEFT, the head with attached chunky coat TORSO for a cutout puppet, no arms attached (round bare sleeve socket only) and absolutely NO legs or feet. Short rounded lower hem. Looks straight ahead towards screen LEFT in near-profile with nose on left, as if walking. Muzzle level or a hair down, never looking up. Compact small tail on right. Head taller than torso, upright biped. Sleeves separate. Accessories or backpack attached on back only.
+Column TWO, center, ONE matching detached stuffed arm, a rounded vertical sleeve hanging straight DOWN with tiny matching paw at bottom, just like the second column in the first reference. No body.
+Column THREE, right, ONE matching detached SHORT FOOT with tiny short leg and boot. Same scale as arm. Left facing side view, toe pointing left, sole flat, just ONE shoe. No body.
+Preserve clean transparent space all around EVERY part. Each part entirely within the cell, visible margins between rows and around all four edges. 12 elements total, 4 bodies only. No labels, text, guides, lines, no ground or shadow.
+Rows from top to bottom:
+1. Milky ivory lamb with fluffy curly head, a pink flower over its floppy ear, rose-pink knitted cardigan. Pink sleeve with ivory paw. Russet leather mary-jane shoe.
+2. Soft blue-grey striped kitten with white muzzle, tiny mustard-yellow beret, teal sailor coat, little darker blue book satchel on its back. Teal sleeve white paw. Dark blue boot.
+3. Little caramel squirrel with small fluffy curled tail and white tummy, moss green wool jacket and red dotted scarf. Green knitted sleeve chestnut paw. Cocoa boot.
+4. Black and white baby panda in a tomato-red duffle coat with toggle buttons, tiny khaki backpack on its back. Red sleeve black paw. Brown boot.
+```
+
+## Neighbors.png
+
+参考图依次为 Puppets、Glance、Footsteps。每行是一个新街坊，分为身体、袖子和鞋。身体除了下摆还标出朝向镜头一侧的肩膀。
+
+```text
+Use case: production sprite atlas for a cozy handmade miniature bakery scene. Reference 1 is a STYLE AND LAYOUT example for separate puppet parts, reference 2 is the straight-ahead EYE LEVEL gaze guide, reference 3 is the matching single short leg with shoe. Replace every character with a new species. Original little upright plush animal townsfolk out for a stroll. Big round heads, tiny black bead eyes, sweet serene little smiles, fine fuzzy fur, warm cheek blush, tiny embroidered details, realistic miniature fabric, softly lit from upper right. Crisp alpha, no drawn outline.
+One single TRANSPARENT PNG atlas. Portrait aspect 3:4. Exactly FOUR horizontal rows and THREE columns. Each ROW is a DIFFERENT animal. Read across a row as separate sewing pattern pieces, not poses. Do NOT draw any whole standing animals. Each row contains exactly these THREE DISCONNECTED ITEMS:
+Column ONE, the biggest part at LEFT, the head with attached chunky coat TORSO for a cutout puppet, no arms attached (round bare sleeve socket only) and absolutely NO legs or feet. Short rounded lower hem. Looks straight ahead towards screen LEFT in near-profile with nose on left, as if walking. Muzzle level or a hair down, never looking up. Compact small tail on right. Head taller than torso, upright biped. Sleeves separate. Accessories or backpack attached on back only.
+Column TWO, center, ONE matching detached stuffed arm, a rounded vertical sleeve hanging straight DOWN with tiny matching paw at bottom, just like the second column in the first reference. No body.
+Column THREE, right, ONE matching detached SHORT FOOT with tiny short leg and boot. Same scale as arm. Left facing side view, toe pointing left, sole flat, just ONE shoe. No body.
+Preserve clean transparent space all around EVERY part. Each part entirely within the cell, visible margins between rows and around all four edges. 12 elements total, 4 bodies only. No labels, text, guides, lines, no ground or shadow.
+Rows from top to bottom:
+1. Tiny cinnamon spotted fawn with two very short fuzzy antlers, cream cheeks, cornflower blue denim overalls over ivory sweater and a yellow necktie. Ivory sleeve brown paw. Acorn-brown boot.
+2. Little lemon and cream corgi with big upright ears and a sweet grin, pine green postman's cap, green coat, small brown rectangular letter satchel on its back. Green sleeve cream paw. Black leather boot.
+3. Plump gray chinchilla mouse with round pink ears, light violet woollen coat with lilac buttons, pale yellow scarf. Lilac sleeve gray paw. Burgundy boot.
+4. Plump little black and white penguin, tangerine beak, butter yellow fisherman beanie and orange knitted sweater. Orange sleeve with a black flipper tip. A single deep orange webbed foot with flat sole, no shoe.
+```

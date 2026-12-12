@@ -32,6 +32,12 @@ def check_atlas(name: str, frames: list[list[int]]) -> int:
 def main() -> None:
     recipes = json.loads((ART / "Frames.json").read_text())
     count = sum(check_atlas(name, frames) for name, frames in recipes.items())
+    for name in ("Strollers", "Neighbors"):
+        frames = recipes[name]
+        # Four walkers per sheet. Each needs a hip, shoulder, sleeve pivot and sole.
+        assert list(map(len, frames)) == [8, 6, 6] * 4
+        for body in frames[::3]:
+            assert body[6] > body[4] and body[7] < body[5], (name, "shoulder")
     # Notices are SwiftUI portraits split vertically at the midpoint.
     count += check_atlas("Notices", [[0, 0, 887, 887], [887, 0, 1774, 887]])
     expected = set(recipes) | {"AppIcon", "Spring", "Evening", "StudyCard", "RestCard", "Notices"}
