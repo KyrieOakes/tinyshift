@@ -27,7 +27,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       0]
     let archive = ArchiveStore(url: support.appendingPathComponent("TinyShift/history.json"))
     #if DEBUG
-      if CommandLine.arguments.contains("--demo") {
+      if CommandLine.arguments.contains("--demo")
+        || Bundle.main.bundleIdentifier == "com.kyrieoakes.TinyShift.preview"
+      {
         let defaults = UserDefaults(suiteName: "TinyShift.Demo.\(UUID())")!
         model = Model(defaults: defaults, store: nil, allowSystemAlerts: false)
         model.sound = false
