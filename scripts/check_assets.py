@@ -1,0 +1,47 @@
+"""Validate the original references and the pixel-space atlas recipe without changing any art."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+ART = ROOT / "Sources/BakeryScene/Resources/Art"
+
+
+def check_atlas(name: str, frames: list[list[int]]) -> int:
+    with Image.open(ART / f"{name}.png") as image:
+        assert image.mode == "RGBA", f"{name} needs an alpha channel"
+        alpha = np.asarray(image)[:, :, 3]
+        for index, definition in enumerate(frames):
+            assert len(definition) in (4, 6, 8)
+            x, y, end_x, end_y = definition[:4]
+            assert 0 <= x < end_x <= image.width, (name, index, "horizontal frame")
+            assert 0 <= y < end_y <= image.height, (name, index, "vertical frame")
+            for px, py in zip(definition[4::2], definition[5::2]):
+                assert x <= px < end_x and y <= py < end_y, (name, index, "anchor")
+            opacity = alpha[y:end_y, x:end_x]
+            assert opacity.max() >= 200, (name, index, "empty")
+            assert opacity.min() <= 8, (name, index, "missing transparency")
+        print(f"{name:12} {image.width:4} x {image.height:4}  {len(frames):2} regions")
+    return len(frames)
+
+
+def main() -> None:
+    recipes = json.loads((ART / "Frames.json").read_text())
+    count = sum(check_atlas(name, frames) for name, frames in recipes.items())
+    for folder in (ROOT / "docs/references", ART):
+        for path in sorted(folder.glob("*.png")):
+            with Image.open(path) as png:
+                if folder != ART:
+                    assert png.size == (1586, 992)
+                if path.stem in ("Spring", "Evening"):
+                    assert png.size == (1585, 992)
+                png.verify()
+    print(f"Validated {count} regions. PNG integrity OK.")
+
+
+if __name__ == "__main__":
+    main()

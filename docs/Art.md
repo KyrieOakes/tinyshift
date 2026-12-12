@@ -1,0 +1,142 @@
+# 美术素材与生成记录
+
+两幅概念图来自项目最初的美术设计。内置 imagegen 参考原图生成了空摊、两张首页插画、应用图标和透明关键姿势。所有运行时资产在 `Sources/BakeryScene/Resources/Art`。首版运行无需联网，也不需要图像生成服务。
+
+`Frames.json` 按原图左上角像素记下每个姿势的区域和关键位置。前四个数字是左、上、右、下边界（右下不含）。后两个是腰线或脚底锚点，最后两个可选数字标出夹尖、袋口等接触位置。Goods 的最后一格取筐的前沿，同一张纹理重复使用可挡住筐内的面包。坐标不一定等分，切勿直接按等宽网格裁切。
+
+下面保留实际生成提示词，便于复核和重新制作。同一提示词的结果可能不同，新图需要重新标定。
+
+## Spring.png
+
+参考图为 spring-market。
+
+```text
+Use case: precise object edit for a native Mac app scene. Produce the pristine unoccupied background plate of this exact illustration for layering separate sprites over it. ONE edge to edge 16:10 high resolution 2560x1600 still. Preserve this camera framing, subject scale, position of original bakery cart in the left 55%, and beautiful warm plush handcrafted miniature town style precisely, retaining the optical depth, highly detailed textures, glistening highlights and the entire lovely street on the right.
+ERASE the entire timer UI on the right, all digits, icons, buttons and rectangles, reconstruct the scenery naturally. Remove all TEXT from the large top wooden sign but keep a wide perfectly blank clear wood center for later typesetting, keep the carved loaf above. No words or letters anywhere.
+REMOVE every animal, person, character and customer on the picture. Leave the street empty. Remove ALL countertop baskets, ALL visible baked goods, bags, tools and animals from the cart. The bare clean counter is absolutely essential. Keep the original checkered cloth neatly spread flat on the long empty wooden countertop. Reconstruct the wood shelves inside the shaded kiosk softly out of focus with a few small glass jars of kitchen ingredients, absolutely no characters or food. Leave a wide usable empty opening inside the stand for overlaying two bakers later. Keep overhead lightbulbs, flowers, foliage, the spoked wheel, stall, empty counter exactly at the same scale and distance. Keep full animation space behind the table. No new objects around the countertop, no changes to the lens. No outlines, no collage, no text. Springtime mint awning, front left bicycle, dappled sunlit cobbles and clocktower, preserve greenery where timer was. Preserve the fountain.
+```
+
+## Evening.png
+
+参考图为 evening-market。
+
+```text
+Use case: precise object edit for a native Mac app scene. Produce the pristine unoccupied background plate of this exact illustration for layering separate sprites over it. ONE edge to edge 16:10 high resolution 2560x1600 still. Preserve this camera framing, subject scale, position of original bakery cart in the left 55%, and beautiful warm plush handcrafted miniature town style precisely, retaining the optical depth, highly detailed textures, glistening highlights and the entire lovely street on the right.
+ERASE the entire timer UI on the right, all digits, icons, buttons and rectangles, reconstruct the scenery naturally. Remove all TEXT from the large top wooden sign but keep a wide perfectly blank clear wood center for later typesetting, keep the carved loaf above. No words or letters anywhere.
+REMOVE every animal, person, character and customer on the picture. Leave the street empty. Remove ALL countertop baskets, ALL visible baked goods, bags, tools and animals from the cart. The bare clean counter is absolutely essential. Keep the original checkered cloth neatly spread flat on the long empty wooden countertop. Reconstruct the wood shelves inside the shaded kiosk softly out of focus with a few small glass jars of kitchen ingredients, absolutely no characters or food. Leave a wide usable empty opening inside the stand for overlaying two bakers later. Keep overhead lightbulbs, flowers, foliage, the spoked wheel, stall, empty counter exactly at the same scale and distance. Keep full animation space behind the table. No new objects around the countertop, no changes to the lens. No outlines, no collage, no text. Keep the original burnt orange and cream canopy, luminous fairy bulbs, beautiful rainy cobble reflections, indigo mountains, dusky pink-blue sky with moon, flowers, bridge and street lamplights on the right. KEEP the little curled-up sleeping black cat on its crate under the cart at the lower left. Keep red gingham tablecloth on the completely bare wooden counter. No UI. No letters. Blank wooden sign.
+```
+
+## Tomato.png
+
+参考图为 spring-market。
+
+```text
+Use case: stylized-concept. This is a production SPRITE SHEET of key poses for a single original toy fox. Use the uploaded artwork as identity, texture and camera reference. Isolate ONLY the ORIGINAL little copper plush fox baker. Match the soft fuzzy 3D miniature plush toy finish, round shiny dark bead eyes, fluffy cream cheeks, small dark nose, cream shirt, denim blue apron embroidered with golden wheat sprig, tiny yellow dotted neckerchief and big white-tipped bushy tail behind and to the LEFT, sweet smiling expression. Maintain daylight and lovely fine hairs. Baked-in warm soft highlight from the upper right.
+EXACTLY NINE isolated versions of this one identical character on ONE SQUARE 2048x2048 transparent PNG canvas. Strictly aligned equally sized 3 columns by 3 rows invisible grid. One whole FOX baker waist-up in each cell, no legs, consistent scale and placement, same face and clothes. Complete ears and tail contained inside each cell with visible air on all sides; all poses separated by transparent gutters. The camera stays locked to a 3/4 front view, facing slightly to the RIGHT as in the reference. Head, expression, arm and tongs naturally change pose as follows.
+ROW ONE: 1. smiling attendant, looks a little to the right, paws by sides, NO tools. 2. standing in same spot eyes closed with a soft smile, NO tools. 3. eyes open, alert, holds a small pair of metal bread TONGS by the handle near chest, empty tips pointing downwards.
+ROW TWO: 4. head tipped down, reaching out with EMPTY steel tongs. 5. deeper leaning over, empty steel tongs in one paw stretching down LOW to grab an imaginary item just below waist level, no food. 6. begins to rise, looking at the tips of the empty tongs near his belly.
+ROW THREE: 7. raises tongs, angled toward the RIGHT almost horizontal looking pleased. 8. reaching with tongs down to the RIGHT, about to set down something invisible. 9. no tongs, smiling happily and waving with one raised paw.
+Only the single plush fox repeated nine times. Absolutely NO other character, NO background, no surroundings or surface, NO text, numbers, outlines, shadows on the ground, NO borders or cell lines. VERY important: the tongs are EMPTY in every pose. ABSOLUTELY NO BREAD. Only foxes and tongs in a tidy 3x3 grid, transparent alpha cutouts.
+```
+
+## FoxTail.png
+
+参考图为 Tomato。
+
+```text
+Use case: edit a production sprite sheet of a sweet original toy bakery fox for natural movement. Preserve exactly the character design, bead eyes, fluffy fur, bright fabric, golden wheat embroidery, tail and lighting, angle and scale of image one. Replace poses. Output one square PNG sprite sheet of 3x3 waist-up plush toy foxes on a transparent background. Ample transparent margins on all cell edges. No other characters. NO FOOD, no props other than the empty silver tongs. No labels or numbers, no gridlines. Locked fixed camera. In each, head width, shoulder height and body position are consistent within their cell, slightly facing right in 3/4, tail ALWAYS fluffy with cream tip behind him on LEFT of cell.
+Top row: three new subtle resting poses with eyes open, mouth closed smiling, no tongs, paws tucked at side. The fox body is at EXACTLY the same place in all 3 sprites. Variation only in the BIG TAIL: first idle fox tail lowered horizontal on left, second raised tail at shoulder height, third tail raised high, higher than his head. Tail must visibly move across these three poses.
+Second row: The fox is about to pick up bread, leans over the front of the invisible counter, eyes focusing down. He is holding a short pair of empty silver metal bakery tongs in his right hand, pointing them to the LEFT: cell 4, in front of chest pointing diagonally bottom LEFT. Cell 5: dips his head and leans to left, empty tongs reaching down far to the bottom LEFT of cell to pick up an item on invisible table. Cell 6: raises the tongs over left side, eyes excited.
+Third row: He is now reaching far to his RIGHT holding the metal tongs. 7: stretching out the tongs diagonally down to the right. 8: stretching down more, the tongs clamping down to LOWER RIGHT of cell close to the floor. 9: looking to right lifting them up and out, extended strongly to the right. Tongs are always empty. No floor, no table, no color fringe, no ground shadow. Nine separate cells, never overlap.
+```
+
+## Bunny.png
+
+参考图为 spring-market。
+
+```text
+Use case: stylized-concept. A PRODUCTION 3x3 SPRITE SHEET. Match the uploaded plush picture story. Isolate ONLY the original warm ivory lop eared bunny baker from the scene. No fox, no customers, no table, no booth, no scenery. Just one bunny repeated nine times. Keep her real fuzzy micro plush fur, pink cheek blush, dark black tiny round glossy bead eyes with bright glints, tiny pink nose and smile, red gingham kerchief and sunny buttery yellow bakery pinafore with tiny heart pocket and puffy ivory sleeves. Maintain warm sunny light from the upper right. Authentic miniature toy aesthetic, very high quality like photo, no illustration lines.
+EXACTLY 9 WAIST UP poses on ONE transparent SQUARE PNG sheet. Perfectly aligned invisible THREE columns and THREE rows grid, one bunny in every cell. Each sprite must have ample transparent breathing room around ALL sides and a generous gutter. Keep both ears and extremities in frame with the head size and waistline at the same position for each pose. Keep the camera fixed, every single pose is in a frontal 3/4 view facing slightly RIGHT, same clothes and dimensions. No legs. Row sequence, from left to right:
+ROW 1: (1) waiting happily, eyes open, paws resting by belly. (2) same pose and eyes shut smiling relaxed peacefully. (3) smiles warmly and raises one paw high waving hello to customer.
+ROW 2: (4) both paws near chest, mouth open and eyes open having a conversation, (5) tilts her head listening warmly to someone, little closed smile. (6) looking down and to her left reaching down for bread with one paw, empty.
+ROW 3: (7) looking down, holds the rim of an OPEN brown kraft paper bread bag with a little dark brown wheat sprig logo in front of her at belly height. NO bread in bag. (8) hands the same little closed folded brown kraft paper bag with wheat sprig motif toward an imaginary customer on the RIGHT with both paws extended OUT to the RIGHT. Folded paper bag fully visible at right. (9) no paper bag. Holds up ONE small gold coin in paw, smiles.
+Every cell shows ONLY this same very cute bunny, no other characters. NO captions, no words, no dividers, no floor shadows. No background, genuine transparent alpha.
+```
+
+## Goods.png
+
+参考图为 spring-market。
+
+```text
+Use case: illustration-story. A clean PNG atlas of NINE beautiful small isometric bakery props, evenly distributed in an invisible 3 columns x 3 rows grid with no labels, on a TRANSPARENT background. Match materials, miniatures and lighting of reference image; these are individual cutouts to be placed in that scene. High end tactile realistic handcrafted toy look with incredible detail, tiny crumb textures, gleaming natural materials, subtle light from upper right. Front-facing objects, seen from slightly above (same as counter of reference, about 18 degrees, NO top down). Each cell contains ONLY ONE OBJECT, centered nicely with space around it, generous transparent gutters, separated. Square output. Make the items as large as possible inside their cells.
+TOP ROW three single baked goods: 1. a single thin soft baked glossy dark orange salted heart-shape pretzel, front facing. 2. Single golden flaky coiled butter croissant lying horizontal. 3. One small French baguette with pretty diagonal scoring, at a diagonal.
+MIDDLE ROW: 4. one EMPTY shallow woven oval wicker bread display basket, open top, viewed somewhat from above, light brown, no handle, no contents, red and ivory gingham cloth neatly folded inside, smooth straight-on front edge, proportions about 2.4 x wider than tall, visible inside. 5. one totally empty low flat rectangular rimmed wooden bakery tray with white parchment lining, wide and shallow. 6. A small closed upright folded-top brown kraft paper takeaway bag with little dark wheat sprig logo stamped at center.
+BOTTOM ROW: 7. a single small shiny gold coin embossed with a heart, almost front-on. 8. An adorable mint ceramic teacup on saucer. 9. A brass vintage counter service bell with a button on top.
+No words, no letters or digits, no other objects, NO ANIMALS or scenery or table. Do not combine items. No cast shadow. Make a professional production atlas of 9 isolated individual photo-real miniatures. Alpha cutout with no stroke and no frames.
+```
+
+## Visitors.png
+
+参考图为 spring-market, evening-market。
+
+```text
+Use case: illustration-story. Production key poses for the ANIMAL CUSTOMERS in a plush miniature bakery app. Match the furry toy customers shown in the supplied art. Render ONE transparent sprite sheet with a strict invisible grid of 3 columns × 4 rows, 12 different isolated full body animal poses in total. Portrait aspect 3:4. Every row shows ONE unique animal in 3 poses. Every one is in profile facing LEFT with its nose to the LEFT. Clean transparent background, full body from head to little feet. The 12 separate characters all of the same SIZE within their respective invisible cells with transparent space on all sides, neatly sorted by species per ROW. Exactly three poses per row, aligned to the same baseline in that row. No other objects, no letters or type, no cell outlines, no cast shadows outside silhouette.
+CHARACTERS:
+Row one: same soft warm brown teddy bear cub wearing a little cream sweater & blue denim overalls like the customer in image 1, three times.
+Row two: same small cute yellow duckling, orange beak, white sailor hat, little navy and white sailor collar like in image 1, three times.
+Row three: same grey baby raccoon with dark eye patches and striped tail in a mint green shirt like image 1, three times.
+Row four: same tiny hedgehog customer in a simple mustard raincoat from image 2, three times.
+POSES:
+Column one: walking to the left, side profile looking a little upwards towards the left, first foot FORWARD a tiny step, both arms beside body.
+Column two: same size, takes a second step towards the LEFT, other foot forward, one paw swinging forward, happy slight smile.
+Column three: same character in profile facing the LEFT, at counter, looks up and extends both empty paws high up and out to the LEFT ready to receive a paper bag, no objects held.
+Very cute cozy fluffy handcrafted plush, attractively round and compact short bodies. Soft but defined real 3D plush fibres, stitched detailed fabrics, tiny bead eyes with highlights, peach cheeks, warm directional light from upper right. They are all standing upright on two legs. Avoid floating accessories or random props. No shopkeepers, no stall or food. No outline graphics. True transparency.
+```
+
+## Shopping.png
+
+参考图为 Visitors。
+
+```text
+Use case: image edit for SPRITE SHEET of the SAME CHARACTERS in alternative poses. Image one is a transparent sheet of 12 plush characters in 3 columns × 4 rows for a bakery app. Recreate the same sheet with the following changed ACTIONS ONLY. Preserve the same original toy, clothing, detailed materials, proportion, size, warm lighting, orientation looking up to the LEFT, on transparent alpha background same layout with no shadows. Row 1 = teddy bear cub wearing little blue dungarees; row 2 yellow sailor duckling with sailor hat; row 3 raccoon green sweater with floral tote; row 4 hedgehog mustard raincoat. EXACTLY same cute characters in 3 distinct poses per row. No other objects, words or text. 3:4 tall image.
+FIRST COLUMN ALL FOUR: waiting patiently standing still with their two feet planted firmly on ground next to each other looking up and to their left, a happy sweet smile, no bag, empty paws resting by their sides.
+SECOND COLUMN ALL FOUR: hold a small single shiny gold coin up high in their LEFT outstretched PAW just in front of face as if about to pay the shopkeeper. No bag.
+THIRD COLUMN ALL FOUR: walking away happily to the left with a small brown folded kraft pastry takeaway paper bag stamped with a dark wheat sprig on the paper, carried in their front paw slightly in front of belly. Each holds only one bag so it is clear. Don't cut off bag or feet. Keep characters cleanly separated, no touching other characters. Only 12 character cutouts on true transparent background. NO captions.
+```
+
+## Teatime.png
+
+参考图为 spring-market。
+
+```text
+Use case: stylized-concept. A SPRITE SHEET with four lovable handcrafted plush characters. Isolate just the two original soft baby bakers from this reference picture. Real dimensional fur, warm afternoon light from upper right, stitched fabric, gentle faces. Perfectly preserve the two vendors' appearances in the reference. Square canvas 2 columns by 2 rows GRID with 4 separate characters one per cell. Invisible grid, transparent alpha background, no rules, no labels, no outline, no windows. Waist UP, body neatly ends below apron pocket, no feet, no table, no other objects apart from tea. Both ears and tail fully visible within respective cell with transparent space at all sides.
+TOP LEFT, the copper fox in a blue denim apron with embroidered wheat and a yellow polka dot scarf from this picture with a cream tipped fluffy tail behind him, is enjoying a little time off. In three-quarter profile looking gently to the right, he holds a mint teacup between his paws at his chest and is smiling warmly, eyes open.
+TOP RIGHT same identical fox with eyes closed taking a sip of his mint tea, raised to his mouth.
+BOTTOM LEFT, the ivory plush lop-eared rabbit in a red gingham handkerchief bonnet and yellow apron, holding a small soft pastel blue open book in her paws, reading with happy eyes open, cozy relaxing posture, looking up a little toward the fox on her left.
+BOTTOM RIGHT, exactly same bunny, enjoying a nap with her eyes closed happy, head cocked peacefully, still holding her open book, same position.
+NO OTHER CHARACTERS. Four carefully separated poses. Every pose of each character must be identical in proportions, costume, scale, position relative to cell and lighting. Transparent. Do not draw background or connecting lines.
+```
+
+## StudyCard.png
+
+参考图为 spring-market。
+
+```text
+Use case: promotional illustration. Make ONE full-bleed SQUARE illustration with no UI overlay. Inspired by this reference's handcrafted darling plush toy patisserie world. It is a custom art scene for the home screen of a focus timer. No text, no time, no lettering, no app, no type, no flat graphics. Preserve luxury stop-motion miniature photography, incredibly delicate soft individual fur fibers on plush, tiny glossy black bead eyes, sculpted forms, warm blush on cheeks, stitched fabrics, subtle shallow depth of field bokeh. Art-directed cozy Japanese stationery motif. Beautiful gentle elegant palette. CRITICAL COMPOSITION: the upper 32 percent of the picture is a seamless empty area of very light pastel air, subject in the LOWER two thirds, nothing at all in the top third except softly lit sky that fades smoothly into the background. Entire square visible no vignette, no frame. The lovely toy is the hero and occupies foreground in clear focus. This picture features only the original cinnamon orange fox baker with his ivory big cheeks, apricot inner ears, denim blue overalls with little gold wheat sprig and yellow dotted necktie like the fox in the reference. No other animals. Wide sunlit view of the FOX SITTING STUDYING AT HIS LITTLE WOODEN DESK OUTSIDE THE BAKERY under an apricot sky with puffy clouds. He's tucked happily behind the desk in the lower middle, right paw holding a pencil and gently taking notes in an open notebook, looking down, small smile with tongue out, fluffy tail curled around his side, legs under desk. A couple of tiny hardcover books and a croissant by a cup on the desk. Daisies, little blurry greenery at lower edge. A little blurred pastoral bakery roof far away. Light creamy warm honey tones, afternoon buttery gold sunlight from left. Top 32% empty luminous very light cream peach sky. THE TIP OF THE FOX EARS MUST BE BELOW 1/3 OF THE HEIGHT OF THE WHOLE IMAGE. His adorable round face and notebook should be a nice large size.
+```
+
+## RestCard.png
+
+参考图为 spring-market。
+
+```text
+Use case: promotional illustration. Make ONE full-bleed SQUARE illustration with no UI overlay. Inspired by this reference's handcrafted darling plush toy patisserie world. It is a custom art scene for the home screen of a focus timer. No text, no time, no lettering, no app, no type, no flat graphics. Preserve luxury stop-motion miniature photography, incredibly delicate soft individual fur fibers on plush, tiny glossy black bead eyes, sculpted forms, warm blush on cheeks, stitched fabrics, subtle shallow depth of field bokeh. Art-directed cozy Japanese stationery motif. Beautiful gentle elegant palette. CRITICAL COMPOSITION: the upper 32 percent of the picture is a seamless empty area of very light pastel air, subject in the LOWER two thirds, nothing at all in the top third except softly lit sky that fades smoothly into the background. Entire square visible no vignette, no frame. The lovely toy is the hero and occupies foreground in clear focus. This picture features only the original adorable warm ivory lop-eared bunny with her red gingham kerchief and butter yellow apron from the reference and tiny pink nose, gentle blush. No other animals. A PAUSE IN THE MEADOW, the bunny with a serene closed-eye smile is lying back in a soft sage mint and white striped hammock lined with a cream eyelet knit blanket, drifting asleep with her head resting on a tiny mint cushion, paws around a tiny brown teddy bear toy, soft ears drooping, a tiny blue open book and two wildflowers tucked at the edge of hammock. Graceful curved scene. The hammock swings low across the frame, a few scattered field daisies in the lower foreground. A tiny softly defocused village across the hills, gently lit turquoise pale sky with hints of soft clouds. Top 32 percent of the whole picture is very bright airy PALE MINT sky. The cute bunny's face is big and near the center, just below the midpoint of the canvas. THE TIP OF HER HEAD IS BELOW 1/3 OF THE HEIGHT OF THE WHOLE PICTURE. A cool mint atmosphere, luminous and soothing, bright gentle sunlight on her fur. Keep warm white fur in focus.
+```
+
+## AppIcon.png
+
+参考图为 spring-market。
+
+```text
+Use case: logo-brand. Create one beautifully legible iconic rounded macOS application icon based on this illustration. ONLY an icon, a soft teal mint-green dimensional rounded squircle tile seen perfectly front on, centered and large with generous transparent exterior margins, stylized sculpted silhouette of a cute baby orange fox head wearing a golden croissant on its head like a hat. One small green leaf on top. Tiny glossy dark eyes, adorable big cream cheeks, round triangular ears, tiny dark brown nose and smile, pale rosy details, frosted tactile soft fur, plush toy character recognizable as the fox from this reference. Make large graphic forms, delightful readable even as a very small icon, beautiful clean rounded padded corners, gentle studio bounce and high highlights, high visual contrast. Icon centered with even small transparent margin around it. No numbers, no text, no mascots other than the fox. True transparent alpha outside the rounded mint tile. No frame. Square canvas.
+```
