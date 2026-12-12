@@ -5,12 +5,15 @@ cd "$(dirname "$0")/.."
 configuration=release
 name=TinyShift
 identifier=com.kyrieoakes.TinyShift
+architectures=host
 if [[ "$#" == 1 && "$1" == "--demo" ]]; then
     configuration=debug
     name=TinyShiftPreview
     identifier=com.kyrieoakes.TinyShift.preview
+elif [[ "$#" == 1 && "$1" == "--universal" ]]; then
+    architectures=universal
 elif [[ "$#" != 0 ]]; then
-    echo "Usage: $0 [--demo]" >&2
+    echo "Usage: $0 [--demo | --universal]" >&2
     exit 64
 fi
 art=Sources/BakeryScene/Resources/Art
@@ -27,8 +30,10 @@ if [[ -e "$target" || -L "$target" ]]; then
     fi
 fi
 
-swift build --configuration "$configuration" --product TinyShift
-bin="$(swift build --configuration "$configuration" --show-bin-path)"
+build_args=(--configuration "$configuration")
+if [[ "$architectures" == universal ]]; then build_args+=(--arch arm64 --arch x86_64); fi
+swift build "${build_args[@]}" --product TinyShift
+bin="$(swift build "${build_args[@]}" --show-bin-path)"
 mkdir -p dist
 # File providers on a synced Desktop may add FinderInfo to a new .app before
 # signing finishes. Do not strip attributes from any user files or source assets.

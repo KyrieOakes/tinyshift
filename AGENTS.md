@@ -48,7 +48,9 @@ swift run TinyShift --demo
 
 - 开始前读 [首次分发与更新标准](docs/Distribution.md) 和 [发版检查表](docs/ReleaseChecklist.md)。只讨论方案或审核时不构建、不安装。本机预览或测试使用隔离的试营业流程。普通「打包」「发给朋友」默认产出一份可以从微信保存后双击的完整 macOS 安装包，首装与升级复用同一流程。打包不等于发送、推送、公开仓库或部署。
 - **默认走免费内测。** 应用使用本机临时签名，单个 PKG 不使用 Developer ID Installer 签名，不提交公证。交付时标注「未公证内测」，同时给出检查表末尾的微信说明。缺少付费证书不阻止制作内测包。仅当用户核实文件可信、完整且 macOS 提供「仍要打开」时，由用户手动确认。不得自动放行、关闭系统保护或承诺更新免确认。
-- 首次实际打包时，若仓库还没有 PKG 入口，把可复用的构建、预检与成品检查写进版本库并测试，建议统一为 `scripts/package-release.sh`。以后维护并复用同一入口。现有 `scripts/build-app.sh` 只生成本机应用。不要把临时命令、已有 dist 目录或 `--demo` 预览当成交付版。不得为了查看效果而改动真实存档。
+- 使用 Tomato-Clock 环境，在干净提交执行 `scripts/package-release.sh [输出目录]`。默认输出到 `dist/`，已有同名包时停止。脚本从当前提交新建独立临时目录，生成双架构应用和只读安装预检，验包后仅复制一个 PKG。不安装、不上传、不自动创建标签。不要把 `scripts/build-app.sh` 的本机应用、既有 dist 或 `--demo` 预览当成交付版。不得为了查看效果而改动真实存档。
+- `scripts/check_package.py` 对比最终归档、资源、安装规则和临时签名。保持 XAR 外层与 CPIO 内层都不含开发机用户名、来源属性、隐藏伴随文件。禁止直接发送 pkgbuild 的组件包或未清理的中间包。不要更改用户文件的扩展属性或系统保护。正式签名分发需要单独的签名、公证流程，不能重打包已签名的 PKG。
+- 在隔离临时目录中运行的 `Tests/Packaging/PreflightTests.swift` 只模拟整包替换。记录自动检查和接收端实测的区别。用户明确要求上传且稍后自行发版时，用对应提交准备 GitHub Release 草稿并核对附件，保留发布操作给用户。不要把安装包提交进 Git。
 - 固定应用标识 `com.kyrieoakes.TinyShift`，安装组件标识 `com.kyrieoakes.TinyShift.pkg`。版本信息以 `Packaging/Info.plist` 为准。核对上次实际分发的版本与构建号，构建号严格递增。默认同一产品的小修订递增补丁版本。每次重新外发不同内容都给新构建号。产物名统一为 `TinyShift-<版本>-<构建号>.pkg`。安装器比较内部版本，不依赖文件名。
 - 优先安装到当前账户的 `~/Applications/TinyShift.app`。检查兼容性、应用身份、实际安装位置、版本、运行状态。新版本整体替换，同版避免重复安装，旧版拒绝降级，冲突时停止，退出失败不得强制覆盖。安装器禁止更改用户数据。应用在本人账户下沿用记录、偏好与暂停状态，按系统授权状态提醒。
 - 提交前运行 `swift test`、Tomato-Clock 环境中的 `python scripts/check_assets.py` 和 `python scripts/check_privacy.py`。制作交付件时只使用干净暂存目录、Release 程序和 `Packaging/Assets.txt` 明列资源。核查最终包体、路径、签名、公证、SHA-256。可信签名不可用时只标明未公证内测，不能冒充正式分发或关闭系统安全功能。

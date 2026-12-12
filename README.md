@@ -63,6 +63,14 @@ open dist/TinyShift.app
 
 构建脚本生成本机临时签名的独立应用包。未使用开发者证书，也未做公证。若仓库在云盘同步的桌面，脚本会先在系统临时目录完成严格签名检查。同步服务可能给移入桌面的应用附加 Finder 信息。复制交付版时使用未同步的位置并再次验签。正式版把记录存进 `~/Library/Application Support/TinyShift/history.json`，设置由系统偏好存储保存。丢失或移走工作目录不影响已经打包的应用。
 
+## 安装或更新内测版
+
+适用于 macOS 14 及以上的 Apple 芯片和 Intel Mac。使用可信来源提供的 `TinyShift-版本-构建号.pkg`。更新前先暂停或完成本轮，按 ⌘ Q 退出。双击安装包，应用会装入个人文件夹的「应用程序」。按 ⌘ 空格搜索 TinyShift 即可打开。同一账户更新会沿用学习记录、偏好和暂停状态。
+
+内测包未使用 Developer ID 签名，也未经过 Apple 公证。请先核对来源与 SHA-256。遇到系统拦截请查阅 [Apple 关于在 Mac 上安全打开应用的说明](https://support.apple.com/zh-cn/102445)。若文件损坏、被判定有害或来源不明，请停止安装。
+
+开发者制作安装包时，先按[分发标准](docs/Distribution.md)核对版本并提交改动，在 Tomato-Clock 环境执行 `scripts/package-release.sh`。脚本从干净提交构建，默认只向 `dist/` 写入一份验证后的 PKG，不会安装或上传。
+
 ## 维护和预览
 
 - [产品范围、提醒与统计规则](docs/MVP.md)
