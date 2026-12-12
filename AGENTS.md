@@ -4,7 +4,7 @@
 
 - 先读 [首版设计](docs/MVP.md)。产品名为 TinyShift，店名按「番茄 小柏的面包房」保留中间空格。狐狸叫番茄，兔子叫小柏。仓库文档和面向用户的说明以简体中文为主。
 - 处理仓库代码时，如果根目录已有 `.codegraph/`，先用 `codegraph_explore` 或 `codegraph explore` 定位代码，再按需要读文件或搜索。未建立索引则跳过 CodeGraph，不自行创建索引。
-- 当前是设计阶段。尚无可运行的应用或构建目标。后续变动请同步更新设计稿中的默认值、统计规则和验收清单。
+- 首版使用 SwiftUI、SpriteKit 和二维关键姿势。改动画时先读 [逐帧美术规范](docs/Animation.md)。后续变动请同步更新设计稿中的默认值、统计规则和验收清单。
 
 ## 开发环境
 
@@ -19,7 +19,7 @@ python -m pip check
 python -c "from pathlib import Path; from PIL import Image; import numpy as np; files=sorted(Path('docs/references').glob('*.png')); assert len(files)==2; [Image.open(p).verify() for p in files]; print([(p.name, np.asarray(Image.open(p)).shape) for p in files])"
 ```
 
-两张原图均应可读，原始大小为 1586 × 992。非交互终端可使用 `conda run -n Tomato-Clock python -V`。新机器首次安装使用 `conda env create -f environment.yml`。更新依赖时同步维护环境清单，避免把本机绝对路径、环境目录、缓存或凭据写进版本库。
+两张原图均应可读，原始大小为 1586 × 992。非交互终端可使用 `conda run -n Tomato-Clock python -V`。新机器首次安装使用 `conda env create -f environment.yml`。已有 Python 3.12 虚拟环境可改用 `python -m pip install -r requirements.txt`，两种方法任选其一。更新依赖时同步维护两份环境清单，避免把本机绝对路径、环境目录、缓存或凭据写进版本库。
 
 ## 交互与画面
 

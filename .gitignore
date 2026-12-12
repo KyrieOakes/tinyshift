@@ -1,0 +1,18 @@
+# macOS & Xcode
+.DS_Store
+*.xcuserstate
+xcuserdata/
+DerivedData/
+*.xcresult
+.swiftpm/
+.build/
+dist/
+build/
+
+# Local Python and scratch files
+.conda/
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.pytest_cache/
