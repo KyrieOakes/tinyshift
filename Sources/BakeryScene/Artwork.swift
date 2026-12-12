@@ -141,9 +141,9 @@ struct Cell {
         return true
       }))
   lazy var lettering: Cell = {
-    let image = NSImage(size: CGSize(width: 940, height: 158), flipped: false) { rect in
+    let image = NSImage(size: CGSize(width: 1170, height: 158), flipped: false) { rect in
       let title = NSAttributedString(
-        string: "番茄 小柏的面包房",
+        string: Market.shopName,
         attributes: [
           .font: NSFont(name: "STSongti-SC-Black", size: 110) ?? NSFont.boldSystemFont(ofSize: 106),
           .kern: 2,

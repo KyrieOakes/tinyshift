@@ -58,7 +58,7 @@ final class Model: ObservableObject {
     self.reminder = Reminder(enabled: allowSystemAlerts)
     defaults.register(defaults: [
       "focusMinutes": 40, "restMinutes": 10, "autoExpand": true,
-      "notify": true, "sound": true, "calm": false, "pace": 8,
+      "notify": true, "sound": true, "calm": false, "pace": 12,
     ])
     market = Market(rawValue: defaults.string(forKey: "market") ?? "") ?? .spring
     focusMinutes = min(120, max(1, defaults.integer(forKey: "focusMinutes")))
@@ -67,8 +67,7 @@ final class Model: ObservableObject {
     sound = defaults.bool(forKey: "sound")
     autoExpand = defaults.bool(forKey: "autoExpand")
     calm = defaults.bool(forKey: "calm")
-    pace =
-      [4, 8, 12].contains(defaults.integer(forKey: "pace")) ? defaults.integer(forKey: "pace") : 8
+    pace = defaults.integer(forKey: "pace") == 4 ? 4 : 12
     if let store {
       do { archive = try store.read() } catch {
         diskReadable = false

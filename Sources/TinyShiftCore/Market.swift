@@ -2,6 +2,7 @@ import Foundation
 
 public enum Market: String, CaseIterable, Identifiable, Codable, Sendable {
   case spring, evening
+  public static let shopName = "番茄-小柏 幸福面包房"
   public var id: Self { self }
   public var name: String { self == .spring ? "春日小镇" : "黄昏街市" }
 }

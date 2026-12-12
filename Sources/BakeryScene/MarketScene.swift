@@ -12,7 +12,7 @@ import TinyShiftCore
   var dusk: Bool { market == .evening }
   var time = 0.0
   public var reducedMotion = false
-  public var poseRate: Double = 8
+  public var poseRate: Double = 12
   public var elapsedTime: (() -> TimeInterval)?
   private var sprites: [SKSpriteNode] = []
   private var used = 0
@@ -47,7 +47,7 @@ import TinyShiftCore
     stamp(art.get(BakeryArt.backdrop(market)), Point(x: 792.5, y: 496))
     stamp(
       art.lettering, dusk ? Point(x: 597, y: 150) : Point(x: 547, y: 106),
-      width: dusk ? 229 : 306, angle: dusk ? 0.079 : 0.026)
+      width: dusk ? 247 : 333, angle: dusk ? 0.079 : 0.026)
     street()
     if let plan {
       let frame = plan.snapshot(at: elapsed)

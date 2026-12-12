@@ -53,10 +53,7 @@ struct TrialView: View {
           ForEach(Guest.allCases, id: \.self) { buyer in Text(buyer.nickname).tag(buyer) }
         }.labelsHidden().pickerStyle(.segmented)
           .onChange(of: guest) { _, _ in replay() }
-        Picker("夹取节奏", selection: $model.pace) {
-          ForEach([4, 8, 12], id: \.self) { Text("\($0) 帧/秒").tag($0) }
-        }.labelsHidden().pickerStyle(.segmented)
-          .onChange(of: model.pace) { _, _ in play(from: clip.pick - 0.5) }
+        PlaybackPicker(pace: $model.pace)
         TimelineView(.animation(minimumInterval: 0.10, paused: origin == nil)) { _ in
           let current = playhead()
           VStack(spacing: 3) {

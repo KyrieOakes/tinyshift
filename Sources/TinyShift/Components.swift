@@ -185,16 +185,11 @@ struct PreferencesPanel: View {
       }
       Toggle("减少环境动效", isOn: $model.calm)
       Divider()
-      HStack {
-        Text("夹面包的动作节奏")
-        Spacer()
-        Text("\(model.pace) 帧/秒").foregroundStyle(.secondary)
-      }
-      Picker("动作帧率", selection: $model.pace) {
-        ForEach([4, 8, 12], id: \.self) { fps in Text("\(fps)").tag(fps) }
-      }.pickerStyle(.segmented).labelsHidden()
-      Text("在「试营业」中可以比较不同节奏。")
+      Text("动画帧率").font(.headline)
+      PlaybackPicker(pace: $model.pace)
+      Text("低能耗模式会减少绘制次数，计时和面包销量照常。")
         .font(.caption).foregroundStyle(.secondary)
+
     }
     .toggleStyle(.switch)
     .tint(Color(hex: 0x477F69))
@@ -204,5 +199,16 @@ struct PreferencesPanel: View {
       await model.reminder.updateStatus()
       denied = model.reminder.authorization == .denied
     }
+  }
+}
+
+struct PlaybackPicker: View {
+  @Binding var pace: Int
+  var body: some View {
+    Picker("动画帧率", selection: $pace) {
+      Text("低能耗 · 4 帧").tag(4)
+      Text("正常 · 12 帧").tag(12)
+    }
+    .pickerStyle(.segmented).labelsHidden()
   }
 }

@@ -24,7 +24,7 @@ struct Home: View {
               .frame(width: 56, height: 56).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
               Text("TinyShift").font(.custom("Georgia-Bold", size: 28)).tracking(-0.55)
-              Text("番茄 小柏的面包房").font(.system(size: 12, weight: .medium))
+              Text(Market.shopName).font(.system(size: 12, weight: .medium))
                 .tracking(1.4).foregroundStyle(market.muted)
             }
           }.fixedSize()

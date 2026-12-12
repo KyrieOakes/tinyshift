@@ -44,7 +44,7 @@ struct Preview {
         "Trial", clip.guest, "duration", clip.length, "pickup", clip.pick, "delivery", clip.delivery
       )
     }
-    stage.poseRate = Double(value("rate", "8")) ?? 8
+    stage.poseRate = value("rate", "12") == "4" ? 4 : 12
     let pass = try RenderPass(width: width, height: height, scene: stage)
     for order in plan.orders {
       print(String(format: "%7.2f", order.delivery), order.guest, order.items)

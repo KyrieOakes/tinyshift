@@ -20,13 +20,23 @@ extension MarketScene {
           !reducedMotion && elapsed > 1
           && (elapsed + Double(guest.rawValue) * 3).truncatingRemainder(dividingBy: 8.5) < 1.5
         let mark = visit.entrance.to
-        stand(guest, mark, pose: curious ? .receiving : .waiting)
+        if curious {
+          stand(guest, mark, pose: .receiving)
+        } else {
+          let motion = reducedMotion ? 0 : sin(elapsed * 1.45)
+          let still = Walk.Sample(
+            mark: mark, feet: visit.entrance.sample(visit.entrance.duration).feet,
+            rise: motion * 1.5, lean: motion * 0.011, swing: motion * 0.09)
+          walk(guest, still)
+        }
       case .steppingUp:
         walk(guest, visit.approach.sample(t - visit.stepUp, calm: reducedMotion))
       case .counter:
         checkout(visit, frame)
       case .carrying:
-        walk(guest, visit.exit.sample(t - visit.depart, calm: reducedMotion), carrying: true)
+        walk(
+          guest, visit.exit.sample(t - visit.depart, calm: reducedMotion), carrying: true,
+          lookingUp: t < visit.depart - 0.18)
       }
     }
     // A small holdout cut from the original plate puts the path behind the fountain and planters.
@@ -115,7 +125,8 @@ extension MarketScene {
   }
 
   private func walk(
-    _ guest: Guest, _ step: Walk.Sample, carrying: Bool = false, gesture: Int? = nil
+    _ guest: Guest, _ step: Walk.Sample, carrying: Bool = false, lookingUp: Bool = false,
+    gesture: Int? = nil
   ) {
     let first = guest.rawValue * 3
     let base = step.mark
@@ -146,10 +157,20 @@ extension MarketScene {
         angle: step.lean, warm: true)
     } else if carrying {
       stamp(
-        art.get("WalkTops", first + 2), center, scale: size * bodyScale, angle: step.lean,
+        art.get(lookingUp ? "WalkTops" : "StreetGaze", first + 2), center,
+        scale: size * (lookingUp ? bodyScale : self.levelScale(guest)), angle: step.lean,
         warm: true)
     } else {
       stride(guest, step, center)
+    }
+  }
+
+  private func levelScale(_ guest: Guest) -> Double {
+    switch guest {
+    case .bear: return 0.90
+    case .duck: return 0.90
+    case .raccoon: return 0.89
+    case .hedgehog: return 0.87
     }
   }
 
@@ -158,15 +179,14 @@ extension MarketScene {
   private func stride(_ guest: Guest, _ step: Walk.Sample, _ center: Point) {
     let first = guest.rawValue * 3
     let unit = step.mark.scale
-    let torso: Double
     let arm: Double
     let shoulder: Point
     let arc: Double
     switch guest {
-    case .bear: (torso, arm, shoulder, arc) = (0.93, 0.61, Point(x: 53, y: -110), 0.43)
-    case .duck: (torso, arm, shoulder, arc) = (0.88, 0.435, Point(x: 46, y: -86), 0.54)
-    case .raccoon: (torso, arm, shoulder, arc) = (0.92, 0.60, Point(x: 55, y: -107), 0.47)
-    case .hedgehog: (torso, arm, shoulder, arc) = (0.88, 0.60, Point(x: 42, y: -110), 0.48)
+    case .bear: (arm, shoulder, arc) = (0.61, Point(x: 47, y: -103), 0.43)
+    case .duck: (arm, shoulder, arc) = (0.435, Point(x: 49, y: -81), 0.54)
+    case .raccoon: (arm, shoulder, arc) = (0.60, Point(x: 53, y: -96), 0.47)
+    case .hedgehog: (arm, shoulder, arc) = (0.60, Point(x: 41, y: -97), 0.48)
     }
     func socket(_ x: Double) -> Point {
       let c = cos(step.lean)
@@ -177,7 +197,10 @@ extension MarketScene {
     stamp(
       art.get("Puppets", first + 1), socket(-shoulder.x * 1.14),
       scale: arm * unit * 0.93, angle: 0.15 - swing + step.lean, warm: true)
-    stamp(art.get("Puppets", first), center, scale: torso * unit, angle: step.lean, warm: true)
+    let blink = (time + Double(first) * 0.83).truncatingRemainder(dividingBy: 4.5) < 0.18
+    stamp(
+      art.get("StreetGaze", first + (blink ? 1 : 0)), center,
+      scale: levelScale(guest) * unit, angle: step.lean, warm: true)
     stamp(
       art.get("Puppets", first + 1), socket(shoulder.x), scale: arm * unit,
       angle: -0.07 + swing + step.lean, warm: true)

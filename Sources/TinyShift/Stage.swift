@@ -69,7 +69,7 @@ struct SceneCanvas: NSViewRepresentable {
     stage.elapsedTime = clock
     stage.poseRate = Double(rate)
     stage.reducedMotion = calm
-    let preferred = calm ? 15 : 30
+    let preferred = rate == 4 ? 4 : 12
     if view.preferredFramesPerSecond != preferred { view.preferredFramesPerSecond = preferred }
     let target = freeze ? clock() : nil
     if let target, view.lastStill != target {
