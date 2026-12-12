@@ -56,5 +56,6 @@ open dist/TinyShift.app
 - [圣诞配乐与柜台音效](docs/Sound.md)
 - [角色与场景的生成记录](docs/Art.md)
 - [协作与环境说明](AGENTS.md)
+- [首次分发与更新标准](docs/Distribution.md) · [发版检查表](docs/ReleaseChecklist.md)
 
 SwiftUI 负责主页、计时控制、公告板和统计。SpriteKit 用二维关键姿势实时合成摊位。订单、库存和本地记录由单独的 Swift 模块处理。素材检查可选用 Miniconda 的 `Tomato-Clock` 环境，配置见 [environment.yml](environment.yml) 和 [requirements.txt](requirements.txt)。
